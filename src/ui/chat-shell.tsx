@@ -18,6 +18,8 @@ type StoredMessage = ChatMessage & {
   presentation?: "runtime-error";
 };
 
+const EMPTY_VISIBLE_MESSAGES: VisibleMessage[] = [];
+
 const runtimeErrorGuidance: Record<ChatErrorCode, string> = {
   invalid_request: "The request could not be sent. Check the question text and try again.",
   missing_folder:
@@ -35,6 +37,7 @@ let fallbackMessages: StoredMessage[] = [];
 const historyListeners = new Set<() => void>();
 let cachedRawHistory: string | null = null;
 let cachedVisibleMessages: VisibleMessage[] = [];
+let cachedFallbackSource: StoredMessage[] | null = null;
 
 function isStoredChatMessage(value: unknown): value is ChatMessage {
   if (!value || typeof value !== "object") {
@@ -55,6 +58,16 @@ function toVisibleMessages(messages: StoredMessage[]): VisibleMessage[] {
   }));
 }
 
+function getFallbackSnapshot(): VisibleMessage[] {
+  if (cachedFallbackSource === fallbackMessages) {
+    return cachedVisibleMessages;
+  }
+
+  cachedFallbackSource = fallbackMessages;
+  cachedVisibleMessages = toVisibleMessages(fallbackMessages);
+  return cachedVisibleMessages;
+}
+
 function readStoredMessages(): StoredMessage[] {
   if (typeof window === "undefined") {
     return [];
@@ -67,6 +80,7 @@ function readStoredMessages(): StoredMessage[] {
       fallbackMessages = [];
       cachedRawHistory = null;
       cachedVisibleMessages = [];
+      cachedFallbackSource = fallbackMessages;
       return [];
     }
 
@@ -93,7 +107,7 @@ function getSessionSnapshot(): VisibleMessage[] {
   try {
     rawHistory = window.sessionStorage.getItem(SESSION_HISTORY_KEY);
   } catch {
-    return toVisibleMessages(fallbackMessages);
+    return getFallbackSnapshot();
   }
 
   if (rawHistory === cachedRawHistory) {
@@ -118,6 +132,7 @@ function setSessionMessages(messages: StoredMessage[]) {
   fallbackMessages = messages;
   cachedRawHistory = JSON.stringify(messages);
   cachedVisibleMessages = toVisibleMessages(messages);
+  cachedFallbackSource = fallbackMessages;
 
   if (typeof window !== "undefined") {
     try {
@@ -130,10 +145,18 @@ function setSessionMessages(messages: StoredMessage[]) {
   historyListeners.forEach((listener) => listener());
 }
 
+function getServerSessionSnapshot(): VisibleMessage[] {
+  return EMPTY_VISIBLE_MESSAGES;
+}
+
 export function ChatShell() {
   const [question, setQuestion] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const messages = useSyncExternalStore(subscribeSessionHistory, getSessionSnapshot, () => []);
+  const messages = useSyncExternalStore(
+    subscribeSessionHistory,
+    getSessionSnapshot,
+    getServerSessionSnapshot
+  );
   const canSubmit = question.trim().length > 0 && !isSubmitting;
 
   useEffect(() => {

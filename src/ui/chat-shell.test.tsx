@@ -418,4 +418,13 @@ describe("ChatShell", () => {
     expect(css).toMatch(/\.(assistant-card|message-card)[\s\S]*min-height:\s*44px/);
     expect(css).toContain("overflow-wrap: anywhere");
   });
+
+  it("uses a stable server snapshot for session history", () => {
+    const source = readFileSync(join(process.cwd(), "src/ui/chat-shell.tsx"), "utf8");
+
+    expect(source).toContain("const EMPTY_VISIBLE_MESSAGES: VisibleMessage[] = []");
+    expect(source).toContain("function getServerSessionSnapshot(): VisibleMessage[]");
+    expect(source).toContain("getServerSessionSnapshot");
+    expect(source).not.toContain("useSyncExternalStore(subscribeSessionHistory, getSessionSnapshot, () => [])");
+  });
 });
