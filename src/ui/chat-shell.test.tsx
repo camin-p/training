@@ -1,4 +1,6 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatShell } from "./chat-shell";
 
@@ -369,5 +371,51 @@ describe("ChatShell", () => {
     for (const forbidden of ["login", "signup", "profile", "role selection", "upload", "folder picker"]) {
       expect(visibleText).not.toContain(forbidden);
     }
+  });
+
+  it("reserves an optional reference and diagnostics panel on desktop", () => {
+    render(<ChatShell />);
+
+    const sidePanel = screen.getByRole("complementary", {
+      name: /optional reference and diagnostics space/i
+    });
+
+    expect(within(sidePanel).getByRole("heading", { name: "References" })).toBeTruthy();
+    expect(sidePanel.textContent).toContain("No active references.");
+  });
+
+  it("keeps messages keyboard reachable in logical message order", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, answer: "Supported answer", references: [] }))
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Keyboard order question" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await screen.findByText("Supported answer");
+
+    const messages = screen.getAllByRole("article");
+    expect(messages).toHaveLength(2);
+    expect(messages[0].textContent).toContain("Keyboard order question");
+    expect(messages[1].textContent).toContain("Supported answer");
+    expect(messages.map((message) => message.getAttribute("tabindex"))).toEqual(["0", "0"]);
+  });
+
+  it("keeps responsive CSS breakpoint and target-size guardrails in place", () => {
+    const css = readFileSync(join(process.cwd(), "src/ui/chat-shell.css"), "utf8");
+
+    expect(css).toContain("grid-template-columns: minmax(0, 1fr) minmax(280px, 360px)");
+    expect(css).toContain("@media (max-width: 1023px)");
+    expect(css).toContain("@media (max-width: 767px)");
+    expect(css).toContain("grid-template-columns: 1fr");
+    expect(css).toContain("max-width: min(760px, 100%)");
+    expect(css).toMatch(/\.composer button\s*{[\s\S]*min-height:\s*44px/);
+    expect(css).toMatch(/\.(assistant-card|message-card)[\s\S]*min-height:\s*44px/);
+    expect(css).toContain("overflow-wrap: anywhere");
   });
 });

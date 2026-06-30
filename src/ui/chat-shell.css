@@ -4,10 +4,12 @@
   gap: 16px;
   min-height: 100vh;
   padding: 24px;
+  overflow-x: hidden;
 }
 
 .chat-column {
   display: flex;
+  min-width: 0;
   min-height: calc(100vh - 48px);
   flex-direction: column;
   border: 1px solid var(--border-subtle);
@@ -19,6 +21,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  min-width: 0;
   gap: 16px;
   padding: 20px;
   border-bottom: 1px solid var(--border-subtle);
@@ -51,6 +54,7 @@ h2 {
 
 .status-strip {
   display: flex;
+  max-width: 100%;
   min-height: 44px;
   align-items: center;
   gap: 8px;
@@ -61,6 +65,7 @@ h2 {
   background: var(--success-surface);
   color: var(--ink-secondary);
   font-size: 13px;
+  overflow-wrap: anywhere;
 }
 
 .status-dot {
@@ -81,18 +86,23 @@ h2 {
   align-content: start;
   gap: 12px;
   flex: 1;
+  min-width: 0;
   padding: 20px;
 }
 
 .assistant-card,
 .user-card {
-  max-width: 760px;
+  width: fit-content;
+  min-width: 0;
+  min-height: 44px;
+  max-width: min(760px, 100%);
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
   padding: 16px;
   background: var(--surface-panel);
   color: var(--ink-primary);
   line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 
 .user-card {
@@ -132,6 +142,7 @@ h2 {
   display: grid;
   gap: 8px;
   margin: 0 20px 20px;
+  min-width: 0;
   border: 1px solid var(--border-strong);
   border-radius: 8px;
   padding: 12px;
@@ -149,6 +160,7 @@ h2 {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
   align-items: end;
+  min-width: 0;
 }
 
 .composer textarea {
@@ -158,6 +170,7 @@ h2 {
   border-radius: 6px;
   padding: 10px 12px;
   color: var(--ink-primary);
+  overflow-wrap: anywhere;
 }
 
 .composer button {
@@ -176,10 +189,12 @@ h2 {
 }
 
 .side-panel {
+  min-width: 0;
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
   padding: 16px;
   background: var(--surface-panel);
+  overflow-wrap: anywhere;
 }
 
 .muted {

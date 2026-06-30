@@ -236,7 +236,7 @@ export function ChatShell() {
 
         <div className="message-list" aria-live="polite">
           {messages.length === 0 ? (
-            <article className="assistant-card">
+            <article className="assistant-card" tabIndex={0}>
               <p className="answer-state">Cold ready</p>
               <p>Ready to check the configured knowledge folder.</p>
             </article>
@@ -252,13 +252,18 @@ export function ChatShell() {
               }
               key={message.id}
               role={message.presentation === "runtime-error" ? "alert" : undefined}
+              tabIndex={0}
             >
               <p className="message-author">{message.role === "user" ? "You" : "Assistant"}</p>
               <p>{message.content}</p>
             </article>
           ))}
           {isSubmitting ? (
-            <article className="assistant-card loading-card" aria-label="Assistant is generating">
+            <article
+              className="assistant-card loading-card"
+              aria-label="Assistant is generating"
+              tabIndex={0}
+            >
               <p className="answer-state">Generating</p>
               <p>Generating answer...</p>
             </article>
@@ -284,7 +289,7 @@ export function ChatShell() {
         </form>
       </section>
 
-      <aside className="side-panel" aria-label="Reference and diagnostics space">
+      <aside className="side-panel" aria-label="Optional reference and diagnostics space">
         <h2>References</h2>
         <p className="muted">No active references.</p>
       </aside>
