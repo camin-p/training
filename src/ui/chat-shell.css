@@ -101,6 +101,7 @@ h2 {
   background: #f8fbff;
 }
 
+.assistant-card p:last-child,
 .user-card p:last-child {
   margin-bottom: 0;
   white-space: pre-wrap;

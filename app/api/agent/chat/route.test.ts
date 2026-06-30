@@ -46,4 +46,22 @@ describe("POST /api/agent/chat", () => {
     expect(body.ok).toBe(false);
     expect(body.error.code).toBe("invalid_request");
   });
+
+  it("uses provided recent messages without returning a saved conversation record", async () => {
+    const response = await POST(
+      makeRequest({
+        question: "What changed?",
+        recentMessages: [
+          { role: "user", content: "First question" },
+          { role: "assistant", content: "Request received." }
+        ]
+      })
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.ok).toBe(true);
+    expect(body).not.toHaveProperty("conversationId");
+    expect(body).not.toHaveProperty("messages");
+  });
 });

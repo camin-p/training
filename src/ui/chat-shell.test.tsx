@@ -1,9 +1,23 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatShell } from "./chat-shell";
 
+function createDeferredResponse() {
+  let resolve!: (response: Response) => void;
+  const promise = new Promise<Response>((resolver) => {
+    resolve = resolver;
+  });
+
+  return { promise, resolve };
+}
+
 describe("ChatShell", () => {
+  beforeEach(() => {
+    window.sessionStorage.clear();
+  });
+
   afterEach(() => {
+    window.sessionStorage.clear();
     vi.restoreAllMocks();
   });
 
@@ -64,6 +78,164 @@ describe("ChatShell", () => {
     });
     expect(screen.getByText((_, element) => element?.textContent === exactQuestion)).toBeTruthy();
     expect(composer.value).toBe("");
+  });
+
+  it("restores user and assistant messages during the same browser session", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ ok: true, references: [] })));
+    const { unmount } = render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+    const exactQuestion = "  Keep this question exactly.  ";
+
+    fireEvent.change(composer, { target: { value: exactQuestion } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await screen.findByText("Request received. Answer generation will use configured sources in a later story.");
+    unmount();
+    render(<ChatShell />);
+
+    expect(screen.getByText((_, element) => element?.textContent === exactQuestion)).toBeTruthy();
+    expect(
+      screen.getByText("Request received. Answer generation will use configured sources in a later story.")
+    ).toBeTruthy();
+    expect(screen.queryByText("Ready to check the configured knowledge folder.")).toBeNull();
+  });
+
+  it("starts a new browser session without previous conversation messages", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ ok: true, references: [] })));
+    const { unmount } = render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Only for this session" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("Only for this session");
+
+    unmount();
+    window.sessionStorage.clear();
+    render(<ChatShell />);
+
+    expect(screen.queryByText("Only for this session")).toBeNull();
+    expect(screen.getByText("Ready to check the configured knowledge folder.")).toBeTruthy();
+  });
+
+  it("sends recent browser-session messages without relying on server persistence", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(JSON.stringify({ ok: true, references: [] })));
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "First question" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("Request received. Answer generation will use configured sources in a later story.");
+
+    fireEvent.change(composer, { target: { value: "Second question" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "/api/agent/chat",
+      expect.objectContaining({
+        body: JSON.stringify({
+          question: "Second question",
+          recentMessages: [
+            { role: "user", content: "First question" },
+            {
+              role: "assistant",
+              content: "Request received. Answer generation will use configured sources in a later story."
+            }
+          ]
+        })
+      })
+    );
+  });
+
+  it("limits recent messages sent with a new question", async () => {
+    const storedMessages = Array.from({ length: 24 }, (_, index) => ({
+      role: index % 2 === 0 ? "user" : "assistant",
+      content: `Prior message ${index}`
+    }));
+    window.sessionStorage.setItem("ford-training.chatShell.messages", JSON.stringify(storedMessages));
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(JSON.stringify({ ok: true, references: [] })));
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    await screen.findByText("Prior message 23");
+    fireEvent.change(composer, { target: { value: "Bounded context question" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    const request = JSON.parse(
+      (fetchMock.mock.calls[0][1] as RequestInit).body as string
+    ) as { recentMessages: Array<{ role: string; content: string }> };
+    expect(request.recentMessages).toHaveLength(20);
+    expect(request.recentMessages[0].content).toBe("Prior message 4");
+    expect(request.recentMessages.at(-1)?.content).toBe("Prior message 23");
+  });
+
+  it("prevents duplicate submits while a request is pending", async () => {
+    const deferred = createDeferredResponse();
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockReturnValue(deferred.promise);
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+    const sendButton = screen.getByRole<HTMLButtonElement>("button", { name: "Send" });
+
+    fireEvent.change(composer, { target: { value: "Only send once" } });
+    fireEvent.click(sendButton);
+    fireEvent.click(sendButton);
+    fireEvent.keyDown(composer, { key: "Enter" });
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+    expect(sendButton.disabled).toBe(true);
+
+    deferred.resolve(new Response(JSON.stringify({ ok: true, references: [] })));
+    await screen.findByText("Request received. Answer generation will use configured sources in a later story.");
+  });
+
+  it("keeps the visible chat usable when session storage writes fail", async () => {
+    const setItemMock = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new DOMException("Quota exceeded", "QuotaExceededError");
+      });
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ ok: true, references: [] })));
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Storage can fail" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(setItemMock).toHaveBeenCalled();
+    expect(await screen.findByText("Storage can fail")).toBeTruthy();
+    expect(
+      await screen.findByText("Request received. Answer generation will use configured sources in a later story.")
+    ).toBeTruthy();
   });
 
   it("submits with Enter and leaves Shift+Enter for line breaks", async () => {
