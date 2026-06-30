@@ -1,0 +1,93 @@
+# generated: 2026-06-30T20:17:31+07:00
+# last_updated: 2026-06-30T20:31:02+07:00
+# project: ford-training
+# project_key: NOKEY
+# tracking_system: file-system
+# story_location: C:/Users/camin/workspace/ford-training/_bmad-output/implementation-artifacts
+
+# STATUS DEFINITIONS:
+# ==================
+# Epic Status:
+#   - backlog: Epic not yet started
+#   - in-progress: Epic actively being worked on
+#   - done: All stories in epic completed
+#
+# Epic Status Transitions:
+#   - backlog -> in-progress: Automatically when first story is created (via create-story)
+#   - in-progress -> done: Manually when all stories reach 'done' status
+#
+# Story Status:
+#   - backlog: Story only exists in epic file
+#   - ready-for-dev: Story file created in stories folder
+#   - in-progress: Developer actively working on implementation
+#   - review: Ready for code review (via Dev's code-review workflow)
+#   - done: Story completed
+#
+# Retrospective Status:
+#   - optional: Can be completed but not required
+#   - done: Retrospective has been completed
+#
+# Action Item Status:
+#   - open: Committed during a retrospective, not yet addressed
+#   - in-progress: Actively being worked on
+#   - done: Completed
+#
+# WORKFLOW NOTES:
+# ===============
+# - Epic transitions to 'in-progress' automatically when first story is created
+# - Stories can be worked in parallel if team capacity allows
+# - Developer typically creates next story after previous one is 'done' to incorporate learnings
+# - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
+# - Retrospective appends its action items to action_items; sprint-status surfaces open ones
+
+generated: 2026-06-30T20:17:31+07:00
+last_updated: 2026-06-30T20:31:02+07:00
+project: ford-training
+project_key: NOKEY
+tracking_system: file-system
+story_location: C:/Users/camin/workspace/ford-training/_bmad-output/implementation-artifacts
+
+development_status:
+  epic-1: in-progress
+  1-1-open-first-screen-chat-without-authentication: done
+  1-2-compose-and-submit-a-plain-text-question: backlog
+  1-3-preserve-session-only-conversation-history: backlog
+  1-4-show-loading-runtime-error-and-empty-states: backlog
+  1-5-render-the-chat-shell-responsively-and-accessibly: backlog
+  epic-1-retrospective: optional
+
+  epic-2: backlog
+  2-1-configure-and-guard-the-knowledge-folder: backlog
+  2-2-ingest-markdown-and-text-like-sources-into-the-index: backlog
+  2-3-ingest-pdf-word-and-excel-sources: backlog
+  2-4-create-server-side-gemini-adapter-foundation: backlog
+  2-5-ingest-image-sources-with-gemini-descriptors: backlog
+  2-6-build-index-status-and-privacy-limited-operational-logs: backlog
+  epic-2-retrospective: optional
+
+  epic-3: backlog
+  3-1-retrieve-relevant-source-chunks-for-a-question: backlog
+  3-2-load-prompt-layers-in-deterministic-order: backlog
+  3-3-generate-grounded-answers-with-gemini-server-side: backlog
+  3-4-return-safe-unsupported-answers: backlog
+  3-5-validate-answers-and-attempt-one-repair: backlog
+  3-6-return-the-structured-chat-api-envelope: backlog
+  epic-3-retrospective: optional
+
+  epic-4: backlog
+  4-1-render-grounded-answers-with-attached-references: backlog
+  4-2-display-full-file-level-reference-cards: backlog
+  4-3-support-multiple-deduplicated-references: backlog
+  4-4-open-accessible-reference-details: backlog
+  4-5-distinguish-grounded-unsupported-and-failed-answers: backlog
+  4-6-surface-reference-and-answer-diagnostics-safely: backlog
+  epic-4-retrospective: optional
+
+  epic-5: backlog
+  5-1-create-sample-incident-ticket-files-with-status-and-sla-outcomes: backlog
+  5-2-add-incident-guard-rail-instructions: backlog
+  5-3-add-incident-validation-instructions: backlog
+  5-4-add-incident-workflow-instructions: backlog
+  5-5-add-incident-output-restriction-instructions: backlog
+  5-6-verify-incident-use-case-questions-end-to-end: backlog
+  epic-5-retrospective: optional

@@ -1,0 +1,9 @@
+.next/
+node_modules/
+coverage/
+dist/
+*.tsbuildinfo
+
+# Generated runtime state; keep directory placeholders only.
+.cache/knowledge-index/*
+!.cache/knowledge-index/.gitkeep
