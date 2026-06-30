@@ -77,11 +77,15 @@ h2 {
 }
 
 .message-list {
+  display: grid;
+  align-content: start;
+  gap: 12px;
   flex: 1;
   padding: 20px;
 }
 
-.assistant-card {
+.assistant-card,
+.user-card {
   max-width: 760px;
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
@@ -89,6 +93,24 @@ h2 {
   background: var(--surface-panel);
   color: var(--ink-primary);
   line-height: 1.55;
+}
+
+.user-card {
+  justify-self: end;
+  border-color: color-mix(in srgb, var(--primary) 32%, var(--border-subtle));
+  background: #f8fbff;
+}
+
+.user-card p:last-child {
+  margin-bottom: 0;
+  white-space: pre-wrap;
+}
+
+.message-author {
+  margin: 0 0 4px;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .composer {

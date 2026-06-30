@@ -6,6 +6,16 @@ export type Reference = {
   section?: string;
 };
 
+export type ChatErrorCode =
+  | "invalid_request"
+  | "missing_folder"
+  | "unreadable_source"
+  | "gemini_config"
+  | "gemini_call"
+  | "prompt_load"
+  | "validation_failed"
+  | "index_unavailable";
+
 export type AgentResponse = {
   ok: boolean;
   answer?: string;
@@ -15,7 +25,7 @@ export type AgentResponse = {
     message: string;
   };
   error?: {
-    code: string;
+    code: ChatErrorCode;
     message: string;
   };
   diagnostics?: {
@@ -23,4 +33,14 @@ export type AgentResponse = {
     skippedSourceCount?: number;
     promptReloaded?: boolean;
   };
+};
+
+export type ChatMessage = {
+  role: "user" | "assistant";
+  content: string;
+};
+
+export type ChatRequest = {
+  question: string;
+  recentMessages?: ChatMessage[];
 };
