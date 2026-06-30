@@ -216,6 +216,12 @@ So that I can start asking questions without account setup or navigation frictio
 
 **Acceptance Criteria:**
 
+**Given** the repository is ready for implementation
+**When** the initial app baseline is created
+**Then** a Next.js App Router TypeScript app can run locally
+**And** the baseline includes the architecture seed folders: `app/`, `src/application/`, `src/domain/`, `src/adapters/`, `src/ui/`, `prompts/`, `knowledge-folders/default/`, and `.cache/knowledge-index/`
+**And** required dependencies from the architecture stack are installed or explicitly deferred with implementation notes.
+
 **Given** the app is running
 **When** an internal user opens the root URL
 **Then** the first screen displays the usable chat interface
@@ -284,10 +290,11 @@ So that I understand what is happening without guessing.
 **Then** the UI shows a loading or streaming state using `aria-live="polite"`
 **And** the submitted question remains visible.
 
-**Given** the backend returns a typed runtime error such as `missing_folder`, `gemini_config`, `prompt_load`, `validation_failed`, or `index_unavailable`
+**Given** the UI receives a typed runtime error fixture or backend response such as `missing_folder`, `gemini_config`, `prompt_load`, `validation_failed`, or `index_unavailable`
 **When** the response is rendered
 **Then** the UI shows a clear error panel with builder-oriented next-step text
-**And** fatal errors are announced assertively for assistive technology.
+**And** fatal errors are announced assertively for assistive technology
+**And** backend production of these typed errors may be completed by the later stories that own each backend capability.
 
 ### Story 1.5: Render The Chat Shell Responsively And Accessibly
 
@@ -392,13 +399,40 @@ So that internal materials across common office formats can support answers.
 **Then** the source is skipped with a logged reason
 **And** other sources continue indexing.
 
-### Story 2.4: Ingest Image Sources With Gemini Descriptors
+### Story 2.4: Create Server-Side Gemini Adapter Foundation
+
+As a builder,
+I want a minimal server-side Gemini adapter and configuration foundation,
+So that image ingestion can generate descriptors without exposing credentials or depending on future answer-generation stories.
+
+**Acceptance Criteria:**
+
+**Given** Gemini configuration is required by an ingestion or answer-generation adapter
+**When** server-side configuration is resolved
+**Then** the adapter reads model and credential settings from environment or server-only configuration
+**And** no Gemini credential value is exposed to browser code, API responses, or logs.
+
+**Given** Gemini configuration is missing or invalid
+**When** a Gemini-dependent operation is requested
+**Then** the adapter returns a typed `gemini_config` error
+**And** the caller can skip or fail the operation according to the owning story's behavior.
+
+**Given** a Gemini API call is needed by an adapter
+**When** the adapter invokes Gemini
+**Then** it uses the configured `gemini-2.5-flash` model by default
+**And** provider responses are normalized before being returned to application services.
+
+### Story 2.5: Ingest Image Sources With Gemini Descriptors
 
 As a builder,
 I want image files to be converted into searchable descriptors,
 So that image-based internal material can participate in retrieval without a separate OCR service.
 
 **Acceptance Criteria:**
+
+**Given** the server-side Gemini adapter foundation exists
+**When** image indexing runs
+**Then** image descriptor generation uses that shared adapter and configuration handling.
 
 **Given** the configured folder contains supported image files
 **When** image indexing runs
@@ -415,7 +449,7 @@ So that image-based internal material can participate in retrieval without a sep
 **Then** the source is skipped with a logged reason
 **And** indexing continues for other files.
 
-### Story 2.5: Build Index Status And Privacy-Limited Operational Logs
+### Story 2.6: Build Index Status And Privacy-Limited Operational Logs
 
 As a builder,
 I want indexing status and operational logs,
@@ -495,9 +529,9 @@ So that I get concise help based on internal files.
 
 **Acceptance Criteria:**
 
-**Given** relevant chunks and prompt layers are available
+**Given** relevant chunks, prompt layers, and the shared server-side Gemini adapter foundation are available
 **When** answer generation runs
-**Then** the server-side Gemini adapter calls `gemini-2.5-flash`
+**Then** the answer-generation adapter calls `gemini-2.5-flash` through the shared Gemini foundation
 **And** the browser never receives Gemini credentials or raw provider responses.
 
 **Given** Gemini configuration is missing or invalid
@@ -723,6 +757,8 @@ So that I can evaluate prototype quality without exposing sensitive content.
 ## Epic 5: Incident Tracking Use Case Sample Pack
 
 Builders can seed the knowledge folder with representative incident ticket examples and prompt instructions so the prototype can answer incident-status and SLA questions with grounded references.
+
+**Planning note:** Epic 5 is prototype validation and sample-pack work. It helps prove the grounded-answer pipeline and success metrics after the core MVP capabilities are in place; it is not required to bootstrap the core chat/index/retrieval shell.
 
 ### Story 5.1: Create Sample Incident Ticket Files With Status And SLA Outcomes
 
