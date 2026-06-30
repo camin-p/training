@@ -101,6 +101,20 @@ h2 {
   background: #f8fbff;
 }
 
+.loading-card {
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--border-subtle));
+  background: var(--surface-muted);
+}
+
+.error-card {
+  border-color: var(--danger);
+  background: var(--danger-surface);
+}
+
+.error-card .message-author {
+  color: var(--danger);
+}
+
 .assistant-card p:last-child,
 .user-card p:last-child {
   margin-bottom: 0;

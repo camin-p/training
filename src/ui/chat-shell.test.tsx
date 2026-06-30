@@ -215,6 +215,107 @@ describe("ChatShell", () => {
     await screen.findByText("Request received. Answer generation will use configured sources in a later story.");
   });
 
+  it("shows a polite loading state while the backend response is pending", async () => {
+    const deferred = createDeferredResponse();
+    vi.spyOn(globalThis, "fetch").mockReturnValue(deferred.promise);
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "What is the training plan?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(screen.getByText("What is the training plan?")).toBeTruthy();
+    const loadingState = screen.getByText("Generating answer...");
+    expect(loadingState.closest("[aria-live='polite']")).toBeTruthy();
+
+    deferred.resolve(new Response(JSON.stringify({ ok: true, references: [] })));
+    await screen.findByText("Request received. Answer generation will use configured sources in a later story.");
+    expect(screen.queryByText("Generating answer...")).toBeNull();
+  });
+
+  it("renders typed runtime errors with assertive builder guidance", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: false,
+          references: [],
+          error: {
+            code: "gemini_config",
+            message: "Gemini credentials are missing."
+          }
+        }),
+        { status: 500 }
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "What sources are configured?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Gemini is not configured.");
+    expect(alert.textContent).toContain("Ask a builder to check the server settings.");
+    expect(screen.getByText("What sources are configured?")).toBeTruthy();
+  });
+
+  it("renders representative runtime error codes with specific next steps", async () => {
+    const errorCases = [
+      {
+        code: "missing_folder",
+        expected: "The configured Knowledge Folder is missing or unreadable."
+      },
+      {
+        code: "prompt_load",
+        expected: "Prompt instructions could not be loaded."
+      },
+      {
+        code: "validation_failed",
+        expected: "The answer did not pass validation."
+      },
+      {
+        code: "index_unavailable",
+        expected: "The knowledge index is unavailable."
+      }
+    ];
+
+    for (const errorCase of errorCases) {
+      window.sessionStorage.clear();
+      vi.restoreAllMocks();
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            ok: false,
+            references: [],
+            error: {
+              code: errorCase.code,
+              message: "Fixture error"
+            }
+          })
+        )
+      );
+      const { unmount } = render(<ChatShell />);
+
+      const composer = screen.getByLabelText<HTMLTextAreaElement>(
+        "Ask a question about the configured knowledge folder."
+      );
+
+      fireEvent.change(composer, { target: { value: `Question for ${errorCase.code}` } });
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).toContain(errorCase.expected);
+
+      unmount();
+    }
+  });
+
   it("keeps the visible chat usable when session storage writes fail", async () => {
     const setItemMock = vi
       .spyOn(Storage.prototype, "setItem")

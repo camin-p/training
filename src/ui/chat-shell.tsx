@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, KeyboardEvent, useEffect, useState, useSyncExternalStore } from "react";
-import type { ChatMessage, ChatRequest } from "@/src/domain/types";
+import type { AgentResponse, ChatErrorCode, ChatMessage, ChatRequest } from "@/src/domain/types";
 import "./chat-shell.css";
 
 const SESSION_HISTORY_KEY = "ford-training.chatShell.messages";
@@ -11,9 +11,27 @@ const ASSISTANT_PLACEHOLDER =
 
 type VisibleMessage = ChatMessage & {
   id: number;
+  presentation?: "runtime-error";
 };
 
-let fallbackMessages: ChatMessage[] = [];
+type StoredMessage = ChatMessage & {
+  presentation?: "runtime-error";
+};
+
+const runtimeErrorGuidance: Record<ChatErrorCode, string> = {
+  invalid_request: "The request could not be sent. Check the question text and try again.",
+  missing_folder:
+    "The configured Knowledge Folder is missing or unreadable. Ask a builder to check knowledge-folders/default.",
+  unreadable_source:
+    "A configured source could not be read. Ask a builder to check file permissions and source health.",
+  gemini_config: "Gemini is not configured. Ask a builder to check the server settings.",
+  gemini_call: "Gemini could not complete the request. Ask a builder to check model access and server logs.",
+  prompt_load: "Prompt instructions could not be loaded. Ask a builder to check the prompt folders.",
+  validation_failed: "The answer did not pass validation. No fallback answer was shown.",
+  index_unavailable: "The knowledge index is unavailable. Ask a builder to rebuild or check the index files."
+};
+
+let fallbackMessages: StoredMessage[] = [];
 const historyListeners = new Set<() => void>();
 let cachedRawHistory: string | null = null;
 let cachedVisibleMessages: VisibleMessage[] = [];
@@ -30,14 +48,14 @@ function isStoredChatMessage(value: unknown): value is ChatMessage {
   );
 }
 
-function toVisibleMessages(messages: ChatMessage[]): VisibleMessage[] {
+function toVisibleMessages(messages: StoredMessage[]): VisibleMessage[] {
   return messages.map((message, index) => ({
     ...message,
     id: index
   }));
 }
 
-function readStoredMessages(): ChatMessage[] {
+function readStoredMessages(): StoredMessage[] {
   if (typeof window === "undefined") {
     return [];
   }
@@ -96,7 +114,7 @@ function subscribeSessionHistory(listener: () => void) {
   };
 }
 
-function setSessionMessages(messages: ChatMessage[]) {
+function setSessionMessages(messages: StoredMessage[]) {
   fallbackMessages = messages;
   cachedRawHistory = JSON.stringify(messages);
   cachedVisibleMessages = toVisibleMessages(messages);
@@ -153,16 +171,36 @@ export function ChatShell() {
         },
         body: JSON.stringify(chatRequest)
       });
+      const agentResponse = (await response.json()) as AgentResponse;
+      const latestMessages = readStoredMessages();
 
-      if (response.ok) {
-        const latestMessages = readStoredMessages();
-        const assistantMessage: ChatMessage = {
+      if (agentResponse.ok) {
+        const assistantMessage: StoredMessage = {
           role: "assistant",
-          content: ASSISTANT_PLACEHOLDER
+          content: agentResponse.answer ?? ASSISTANT_PLACEHOLDER
+        };
+
+        setSessionMessages([...latestMessages, assistantMessage]);
+      } else {
+        const errorCode = agentResponse.error?.code ?? "invalid_request";
+        const assistantMessage: StoredMessage = {
+          role: "assistant",
+          presentation: "runtime-error",
+          content: runtimeErrorGuidance[errorCode]
         };
 
         setSessionMessages([...latestMessages, assistantMessage]);
       }
+    } catch {
+      const latestMessages = readStoredMessages();
+      const assistantMessage: StoredMessage = {
+        role: "assistant",
+        presentation: "runtime-error",
+        content:
+          "The chat request could not reach the server. Ask a builder to check the app runtime and network path."
+      };
+
+      setSessionMessages([...latestMessages, assistantMessage]);
     } finally {
       setIsSubmitting(false);
     }
@@ -205,13 +243,26 @@ export function ChatShell() {
           ) : null}
           {messages.map((message) => (
             <article
-              className={message.role === "user" ? "user-card" : "assistant-card"}
+              className={
+                message.presentation === "runtime-error"
+                  ? "assistant-card error-card"
+                  : message.role === "user"
+                    ? "user-card"
+                    : "assistant-card"
+              }
               key={message.id}
+              role={message.presentation === "runtime-error" ? "alert" : undefined}
             >
               <p className="message-author">{message.role === "user" ? "You" : "Assistant"}</p>
               <p>{message.content}</p>
             </article>
           ))}
+          {isSubmitting ? (
+            <article className="assistant-card loading-card" aria-label="Assistant is generating">
+              <p className="answer-state">Generating</p>
+              <p>Generating answer...</p>
+            </article>
+          ) : null}
         </div>
 
         <form className="composer" aria-label="Chat composer" onSubmit={handleSubmit}>
