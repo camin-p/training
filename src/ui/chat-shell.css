@@ -126,6 +126,15 @@ h2 {
   color: var(--danger);
 }
 
+.warning-card {
+  border-color: var(--warning);
+  background: var(--warning-surface);
+}
+
+.warning-card .message-author {
+  color: var(--warning);
+}
+
 .assistant-card p:last-child,
 .user-card p:last-child {
   margin-bottom: 0;

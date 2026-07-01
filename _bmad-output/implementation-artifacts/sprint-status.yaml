@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-06-30T20:17:31+07:00
-last_updated: 2026-07-01T12:32:04+07:00
+last_updated: 2026-07-01T13:00:00+07:00
 project: ford-training
 project_key: NOKEY
 tracking_system: file-system
@@ -79,7 +79,7 @@ development_status:
   4-2-display-full-file-level-reference-cards: done
   4-3-support-multiple-deduplicated-references: done
   4-4-open-accessible-reference-details: done
-  4-5-distinguish-grounded-unsupported-and-failed-answers: backlog
+  4-5-distinguish-grounded-unsupported-and-failed-answers: done
   4-6-surface-reference-and-answer-diagnostics-safely: backlog
   epic-4-retrospective: optional
 

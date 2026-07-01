@@ -20,12 +20,12 @@ const ASSISTANT_PLACEHOLDER =
 
 type VisibleMessage = ChatMessage & {
   id: number;
-  presentation?: "runtime-error";
+  presentation?: "runtime-error" | "unsupported";
   references?: Reference[];
 };
 
 type StoredMessage = ChatMessage & {
-  presentation?: "runtime-error";
+  presentation?: "runtime-error" | "unsupported";
   references?: Reference[];
 };
 
@@ -164,6 +164,8 @@ function sanitizeStoredMessage(value: unknown): StoredMessage | null {
 
   if (candidate.presentation === "runtime-error") {
     sanitizedMessage.presentation = "runtime-error";
+  } else if (candidate.presentation === "unsupported") {
+    sanitizedMessage.presentation = "unsupported";
   }
 
   if (Array.isArray(candidate.references) && candidate.references.every(isReference)) {
@@ -381,6 +383,17 @@ export function ChatShell() {
       const responseReferences = hasValidReferences ? dedupeReferences(agentResponse.references) : [];
       const answerText = typeof agentResponse.answer === "string" ? agentResponse.answer.trim() : "";
 
+      if (agentResponse.unsupported) {
+        const assistantMessage: StoredMessage = {
+          role: "assistant",
+          presentation: "unsupported",
+          content: agentResponse.unsupported.message || "I cannot confirm that from the available files."
+        };
+
+        setSessionMessages([...latestMessages, assistantMessage]);
+        return;
+      }
+
       if (agentResponse.ok) {
         if (typeof agentResponse.answer === "string" && (!answerText || responseReferences.length === 0)) {
           const assistantMessage: StoredMessage = {
@@ -465,15 +478,23 @@ export function ChatShell() {
               className={
                 message.presentation === "runtime-error"
                   ? "assistant-card error-card"
-                  : message.role === "user"
-                    ? "user-card"
-                    : "assistant-card"
+                  : message.presentation === "unsupported"
+                    ? "assistant-card warning-card"
+                    : message.role === "user"
+                      ? "user-card"
+                      : "assistant-card"
               }
               key={message.id}
               role={message.presentation === "runtime-error" ? "alert" : undefined}
               tabIndex={0}
           >
-              <p className="message-author">{message.role === "user" ? "You" : "Assistant"}</p>
+              <p className="message-author">
+                {message.role === "user"
+                  ? "You"
+                  : message.presentation === "unsupported"
+                    ? "Unsupported"
+                    : "Assistant"}
+              </p>
               <p>{message.content}</p>
               {message.role === "assistant" && message.references && message.references.length > 0 ? (
                 <section className="reference-section" aria-label="References for this answer">

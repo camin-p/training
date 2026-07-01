@@ -1172,6 +1172,95 @@ describe("ChatShell", () => {
     expect(css).toMatch(/\.reference-path-value\s*{[\s\S]*user-select:\s*text/);
   });
 
+  it("renders unsupported answers with warning treatment and the server message", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: false,
+          references: [],
+          unsupported: {
+            reason: "no_relevant_source",
+            message: "I cannot confirm that from the available files."
+          }
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "What is the headcount for this team?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const unsupportedText = await screen.findByText("I cannot confirm that from the available files.");
+    const article = unsupportedText.closest("article");
+
+    expect(article?.classList.contains("warning-card")).toBe(true);
+    expect(within(article as HTMLElement).getByText("Unsupported")).toBeTruthy();
+    expect(within(article as HTMLElement).queryByRole("heading", { name: "References" })).toBeNull();
+  });
+
+  it("does not show references on an unsupported answer even when response includes them", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: false,
+          references: [
+            {
+              fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/phantom.md",
+              fileType: "markdown"
+            }
+          ],
+          unsupported: {
+            reason: "insufficient_grounding",
+            message: "I cannot confirm that from the available files."
+          }
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Unsupported with phantom references" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const unsupportedText = await screen.findByText("I cannot confirm that from the available files.");
+    const article = unsupportedText.closest("article") as HTMLElement;
+
+    expect(within(article).queryByRole("heading", { name: "References" })).toBeNull();
+    expect(within(article).queryByText(/phantom\.md/)).toBeNull();
+  });
+
+  it("uses fallback copy when the unsupported message is empty", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: false,
+          references: [],
+          unsupported: {
+            reason: "no_relevant_source",
+            message: ""
+          }
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Trigger fallback unsupported copy" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await screen.findByText("I cannot confirm that from the available files.");
+  });
+
   it("uses a stable server snapshot for session history", () => {
     const source = readFileSync(join(process.cwd(), "src/ui/chat-shell.tsx"), "utf8");
 

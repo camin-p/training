@@ -1,5 +1,9 @@
 # Deferred Work
 
+## Deferred from: code review of 4-5-distinguish-grounded-unsupported-and-failed-answers (2026-07-01)
+
+- `activeReference` stale focusKey on chat clear [`src/ui/chat-shell.tsx:283`] — pre-existing issue; if messages clear and refill with identical structure, activeReference may match a new message's focusKey causing wrong detail panel to open; clear activeReference when message array shrinks in setSessionMessages
+
 ## Deferred from: code review of 3-5-validate-answers-and-attempt-one-repair (2026-07-01)
 
 - Redundant `.toLowerCase()` on constant REFUSAL_PREFIXES — trivial optimization, no behavior impact [`src/application/validation-service.ts:13`]
