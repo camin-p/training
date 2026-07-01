@@ -1,5 +1,13 @@
 # Deferred Work
 
+## Deferred from: code review of 5-1-create-sample-incident-ticket-files-with-status-and-sla-outcomes (2026-07-01)
+
+- Field label spacing — "Affected Service / Customer:" uses spaces around slash across all 8 incident files; minor parsing fragility
+- Timeline `**HH:MM**` bold timestamps — each incident file has 9–15 timeline entries formatted as bold labels, creating spurious field tokens in the index
+- SLA Outcome as prose — no short categorical token ("Met", "Breached") separated from prose qualifier; degrades categorical retrieval precision
+- Corpus missing "Breached+Resolved" case — no ticket represents breach-then-eventually-resolved outcome; expand corpus in a later story if needed
+- "Nearing Breach" vs "At Risk" threshold undefined — INC-0006 (90 min remaining) and INC-0007 (315 min remaining) use different labels with no documented threshold
+
 ## Deferred from: code review of 4-5-distinguish-grounded-unsupported-and-failed-answers (2026-07-01)
 
 - `activeReference` stale focusKey on chat clear [`src/ui/chat-shell.tsx:283`] — pre-existing issue; if messages clear and refill with identical structure, activeReference may match a new message's focusKey causing wrong detail panel to open; clear activeReference when message array shrinks in setSessionMessages
