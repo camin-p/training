@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="285">
+  <rect width="700" height="285" rx="6" fill="#0f1117"/>
+  <rect x="1" y="1" width="698" height="283" rx="5" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <text x="14" y="22" fill="#e6edf3" font-family="Inter,-apple-system,sans-serif" font-size="12" font-weight="600">Email Queue Depth — INC-0004</text>
+  <text x="14" y="38" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10">2026-06-15 · 14:00–18:00 ICT · email-worker · AWS SES queue</text>
+  <!-- grid -->
+  <line x1="65" y1="237" x2="685" y2="237" stroke="#21262d" stroke-width="1"/>
+  <line x1="65" y1="191" x2="685" y2="191" stroke="#21262d" stroke-width="1"/>
+  <line x1="65" y1="144" x2="685" y2="144" stroke="#21262d" stroke-width="1"/>
+  <line x1="65" y1="98" x2="685" y2="98" stroke="#21262d" stroke-width="1"/>
+  <line x1="65" y1="52" x2="685" y2="52" stroke="#21262d" stroke-width="1"/>
+  <line x1="65" y1="52" x2="65" y2="237" stroke="#30363d" stroke-width="1"/>
+  <!-- y-axis (0–5000) -->
+  <text x="60" y="241" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="end">0</text>
+  <text x="60" y="195" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="end">1,250</text>
+  <text x="60" y="148" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="end">2,500</text>
+  <text x="60" y="102" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="end">3,750</text>
+  <text x="60" y="56" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="end">5,000</text>
+  <!-- x-axis: 240 min total, tick every 60 min -->
+  <text x="65" y="253" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="middle">14:00</text>
+  <text x="220" y="253" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="middle">15:00</text>
+  <text x="375" y="253" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="middle">16:00</text>
+  <text x="530" y="253" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="middle">17:00</text>
+  <text x="685" y="253" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="middle">18:00</text>
+  <!-- alert threshold 3500 → y=108 -->
+  <line x1="65" y1="108" x2="685" y2="108" stroke="#ef4444" stroke-width="1" stroke-dasharray="5,3" opacity="0.6"/>
+  <text x="668" y="106" fill="#ef4444" font-family="Inter,-apple-system,sans-serif" font-size="9" text-anchor="end">3,500 alert</text>
+  <!-- area fills -->
+  <polygon points="65,231 143,207 220,170 298,133 375,96 414,81 453,71 491,59 491,237 65,237" fill="#f97316" opacity="0.08"/>
+  <polygon points="491,59 530,81 569,126 608,182 646,222 685,233 685,237 491,237" fill="#22c55e" opacity="0.08"/>
+  <!-- data lines -->
+  <polyline points="65,231 143,207 220,170 298,133 375,96 414,81 453,71 491,59" fill="none" stroke="#f97316" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="491,59 530,81 569,126 608,182 646,222 685,233" fill="none" stroke="#22c55e" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- annotation: ALERT 16:00 -->
+  <circle cx="375" cy="96" r="3.5" fill="#ef4444"/>
+  <line x1="375" y1="92" x2="375" y2="46" stroke="#ef4444" stroke-width="1"/>
+  <text x="379" y="45" fill="#ef4444" font-family="Inter,-apple-system,sans-serif" font-size="9" font-weight="600">ALERT 16:00 (3,800)</text>
+  <!-- annotation: peak 16:45 -->
+  <circle cx="491" cy="59" r="3.5" fill="#f97316"/>
+  <line x1="491" y1="55" x2="491" y2="46" stroke="#f97316" stroke-width="1"/>
+  <text x="447" y="45" fill="#f97316" font-family="Inter,-apple-system,sans-serif" font-size="9">Peak: 4,800</text>
+  <!-- annotation: workers scaled 17:00 -->
+  <circle cx="530" cy="81" r="3.5" fill="#22c55e"/>
+  <line x1="530" y1="85" x2="530" y2="264" stroke="#22c55e" stroke-width="1"/>
+  <text x="534" y="264" fill="#22c55e" font-family="Inter,-apple-system,sans-serif" font-size="9">Workers +4 at 17:00</text>
+  <!-- legend -->
+  <line x1="14" y1="273" x2="30" y2="273" stroke="#f97316" stroke-width="2"/>
+  <text x="34" y="277" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="9">Incident</text>
+  <line x1="80" y1="273" x2="96" y2="273" stroke="#22c55e" stroke-width="2"/>
+  <text x="100" y="277" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="9">Recovered</text>
+  <line x1="156" y1="273" x2="172" y2="273" stroke="#ef4444" stroke-width="1" stroke-dasharray="4,2"/>
+  <text x="176" y="277" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="9">Alert threshold</text>
+</svg>

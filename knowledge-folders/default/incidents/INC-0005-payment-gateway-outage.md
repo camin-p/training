@@ -48,3 +48,7 @@ Under investigation. Omise has indicated the root cause involves their card proc
 - SLA breached by 2+ hours as of last update. Post-SLA-breach escalation protocol activated per P1 runbook.
 - No data loss; orders preserved in pending state.
 - This incident will require a full post-mortem reviewing fallback gateway warm-standby readiness.
+
+## Evidence
+
+![Payment gateway transaction error rate — sudden spike to 100% at 13:08, sustained through 13:55, resolved after 2C2P failover](evidence/INC-0005-evidence.svg)

@@ -44,3 +44,7 @@ Migration script `20260619_schema_v2.sql` included a `DROP INDEX` statement in i
 - No data was lost or corrupted; this was a pure performance degradation incident.
 - SLA classification: P3 requires resolution within 24 hours. Resolved in 8 hours 25 minutes.
 - 18 affected users; none reported data discrepancies.
+
+## Evidence
+
+![Report query duration p95 — gradual climb to 115s peak, drop to normal after index recreation](evidence/INC-0003-evidence.svg)

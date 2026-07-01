@@ -45,3 +45,7 @@ HikariCP connection pool max-size (20) was set during initial service configurat
 - Related ticket: INC-0010 (promotion campaign load testing gap — post-mortem action item).
 - No data loss occurred; order submissions failed with a user-visible error and customers were able to retry successfully after recovery.
 - SLA classification: P1 requires resolution within 4 hours. Resolved in 2 hours 33 minutes.
+
+## Evidence
+
+![Connection Pool Usage — monitoring chart showing exhaustion spike at 09:14 and recovery after config fix at 11:20](evidence/INC-0001-evidence.svg)

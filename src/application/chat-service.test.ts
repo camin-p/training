@@ -562,6 +562,57 @@ describe("chat-service", () => {
       expect((capturedArgs[0] as { imageParts: unknown }).imageParts).toEqual(imageParts);
     });
 
+    it("pre-analyzes attached image patterns and augments retrieval before answering", async () => {
+      const capturedPrompts: string[] = [];
+      const capturedImageParts: unknown[] = [];
+      const capturingAdapter: GeminiAdapter = {
+        generate: async (prompt, imageParts): Promise<GeminiGenerateResult> => {
+          capturedPrompts.push(prompt);
+          capturedImageParts.push(imageParts);
+          if (capturedPrompts.length === 1) {
+            return {
+              ok: true,
+              text: "API 429/min rate limit responses, 3 burst waves, 100/min alert threshold, rate limit tuned 10:05, INC-0008"
+            };
+          }
+          return { ok: true, text: "This graph pattern matches INC-0008." };
+        }
+      };
+      const imageParts = [{ mimeType: "image/png", data: Buffer.from("fake-image") }];
+      const incidentChunk = makeChunk(
+        "inc-0008",
+        "API 429/min rate limit responses evidence shows 3 burst waves, 100/min alert threshold, and rate limit tuned 10:05."
+      );
+
+      const result = await generateAnswer("กราฟนี้ ตรงกับ incident ไหน", {
+        reader: readerFor([makeChunk("unrelated", "payment incident outage"), incidentChunk]),
+        loader: loaderFor("system prompt"),
+        gemini: capturingAdapter,
+        imageParts
+      });
+
+      expect(result).toMatchObject({ ok: true, answer: "This graph pattern matches INC-0008." });
+      if (result.ok && "answer" in result) {
+        expect(result.chunks[0]).toEqual(incidentChunk);
+      }
+      expect(capturedPrompts[0]).toContain("Analyze the attached incident graph only for retrieval keywords");
+      expect(capturedPrompts[1]).toContain("## Attached Graph Pattern Analysis");
+      expect(capturedPrompts[1]).toContain("3 burst waves");
+      expect(capturedPrompts[1]).not.toContain("INC-0008");
+      expect(capturedImageParts).toEqual([imageParts, imageParts]);
+    });
+
+    it("returns gemini_call when image pattern pre-analysis fails", async () => {
+      const result = await generateAnswer("กราฟนี้ ตรงกับ incident ไหน", {
+        reader: readerFor([makeChunk("inc-0008", "API 429/min 3 burst waves")]),
+        loader: loaderFor("system prompt"),
+        gemini: failingAdapter("gemini_call", "image analysis failed"),
+        imageParts: [{ mimeType: "image/png", data: Buffer.from("fake-image") }]
+      });
+
+      expect(result).toEqual({ ok: false, code: "gemini_call", message: "image analysis failed" });
+    });
+
     it("calls gemini.generate with undefined imageParts when none provided", async () => {
       const chunks = [makeChunk("a", "Ford incident SLA policy details")];
       const capturedArgs: unknown[] = [];

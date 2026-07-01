@@ -44,3 +44,7 @@ NGINX proxy `keepalive_timeout` (10s) was shorter than the OIDC provider token e
 - Existing authenticated sessions were unaffected; only new login attempts failed.
 - SLA classification: P2 requires resolution within 8 hours. Resolved in 2 hours 33 minutes.
 - Post-incident review completed 2026-06-19; findings added to infrastructure runbook.
+
+## Evidence
+
+![Login API P95 response time — spike to 8000ms timeout, recovery after NGINX keepalive fix](evidence/INC-0002-evidence.svg)

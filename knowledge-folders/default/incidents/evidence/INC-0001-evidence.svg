@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="285">
+  <rect width="700" height="285" rx="6" fill="#0f1117"/>
+  <rect x="1" y="1" width="698" height="283" rx="5" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <text x="14" y="22" fill="#e6edf3" font-family="Inter,-apple-system,sans-serif" font-size="12" font-weight="600">Connection Pool Usage — INC-0001</text>
+  <text x="14" y="38" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10">2026-06-15 · 09:00–12:00 ICT · HikariCP pool-1 · Order Processing Service</text>
+  <!-- grid -->
+  <line x1="65" y1="237" x2="685" y2="237" stroke="#21262d" stroke-width="1"/>
+  <line x1="65" y1="191" x2="685" y2="191" stroke="#21262d" stroke-width="1"/>
+  <line x1="65" y1="144" x2="685" y2="144" stroke="#21262d" stroke-width="1"/>
+  <line x1="65" y1="98" x2="685" y2="98" stroke="#21262d" stroke-width="1"/>
+  <line x1="65" y1="52" x2="685" y2="52" stroke="#21262d" stroke-width="1"/>
+  <line x1="65" y1="52" x2="65" y2="237" stroke="#30363d" stroke-width="1"/>
+  <!-- y-axis -->
+  <text x="60" y="241" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="end">0%</text>
+  <text x="60" y="195" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="end">25%</text>
+  <text x="60" y="148" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="end">50%</text>
+  <text x="60" y="102" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="end">75%</text>
+  <text x="60" y="56" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="end">100%</text>
+  <!-- x-axis: 180 min total, tick every 30 min → x = 65 + (t/180)*620 -->
+  <text x="65" y="253" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="middle">09:00</text>
+  <text x="168" y="253" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="middle">09:30</text>
+  <text x="272" y="253" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="middle">10:00</text>
+  <text x="375" y="253" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="middle">10:30</text>
+  <text x="478" y="253" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="middle">11:00</text>
+  <text x="582" y="253" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="middle">11:30</text>
+  <text x="685" y="253" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="middle">12:00</text>
+  <!-- alert threshold 80% → y=89 -->
+  <line x1="65" y1="89" x2="685" y2="89" stroke="#ef4444" stroke-width="1" stroke-dasharray="5,3" opacity="0.6"/>
+  <text x="668" y="87" fill="#ef4444" font-family="Inter,-apple-system,sans-serif" font-size="9" text-anchor="end">80% alert</text>
+  <!-- area fills -->
+  <polygon points="65,172 82,167 99,148 113,61 130,52 168,52 220,215 240,204 271,196 375,185 375,237 65,237" fill="#f97316" opacity="0.08"/>
+  <polygon points="375,185 478,182 499,191 530,228 550,232 685,232 685,237 375,237" fill="#22c55e" opacity="0.08"/>
+  <!-- data lines -->
+  <polyline points="65,172 82,167 99,148 113,61 130,52 168,52 220,215 240,204 271,196 375,185" fill="none" stroke="#f97316" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="375,185 478,182 499,191 530,228 550,232 685,232" fill="none" stroke="#22c55e" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- annotation: ALERT 09:14 -->
+  <circle cx="113" cy="61" r="3.5" fill="#ef4444"/>
+  <line x1="113" y1="57" x2="113" y2="46" stroke="#ef4444" stroke-width="1"/>
+  <text x="117" y="45" fill="#ef4444" font-family="Inter,-apple-system,sans-serif" font-size="9" font-weight="600">ALERT 09:14</text>
+  <!-- annotation: pod restart 09:45 -->
+  <circle cx="220" cy="215" r="3.5" fill="#fbbf24"/>
+  <line x1="220" y1="219" x2="220" y2="264" stroke="#fbbf24" stroke-width="1"/>
+  <text x="224" y="264" fill="#fbbf24" font-family="Inter,-apple-system,sans-serif" font-size="9">Pod restart 09:45</text>
+  <!-- annotation: config fix 11:20 -->
+  <circle cx="499" cy="191" r="3.5" fill="#22c55e"/>
+  <line x1="499" y1="187" x2="499" y2="46" stroke="#22c55e" stroke-width="1" stroke-dasharray="2,2"/>
+  <text x="503" y="45" fill="#22c55e" font-family="Inter,-apple-system,sans-serif" font-size="9">Pool 20→60 deployed 11:20</text>
+  <!-- legend -->
+  <line x1="14" y1="273" x2="30" y2="273" stroke="#f97316" stroke-width="2"/>
+  <text x="34" y="277" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="9">Incident</text>
+  <line x1="80" y1="273" x2="96" y2="273" stroke="#22c55e" stroke-width="2"/>
+  <text x="100" y="277" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="9">Recovered</text>
+  <line x1="156" y1="273" x2="172" y2="273" stroke="#ef4444" stroke-width="1" stroke-dasharray="4,2"/>
+  <text x="176" y="277" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="9">Alert threshold</text>
+</svg>

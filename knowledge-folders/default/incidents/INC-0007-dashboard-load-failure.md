@@ -46,3 +46,7 @@ Under investigation, but likely cause: migration `20260701_add_vehicle_arrival_s
 - No appointment data loss; appointments are intact in the database.
 - Paper fallback is operational but slower and incompatible with real-time reporting.
 - SLA classification: P2 requires resolution within 8 hours. Currently at risk with 5+ hours remaining.
+
+## Evidence
+
+![Dashboard API 5xx error rate — spike to 95% at 10:09, gradual recovery after CDN cache purge at 11:15](evidence/INC-0007-evidence.svg)

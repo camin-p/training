@@ -54,3 +54,7 @@ The batch vehicle data re-sync job and the real-time VIN lookup service both aut
 - Warranty claims processing is delayed (manual VIN validation required) but not blocked.
 - SLA classification: P3 requires resolution within 24 hours. Breached due to external dependency (Ford Global IT quota approval).
 - Root cause documentation complete; post-mortem will cover quota governance for shared API credentials.
+
+## Evidence
+
+![API 429 rate limit responses — 3 burst waves peaking at 490/min, resolved after rate limit configuration tuned at 10:05](evidence/INC-0008-evidence.svg)

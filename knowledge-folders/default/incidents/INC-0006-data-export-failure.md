@@ -49,3 +49,7 @@ The nightly dealer inventory sync export job, which normally completes between 0
 - No data corruption; stale data only.
 - SLA breach window is narrow: 1.5 hours remaining. Deployment and re-run must complete by 14:00 ICT.
 - If SLA is breached, immediate communication to dealer network required per SLA agreement.
+
+## Evidence
+
+![Export job success rate — step-function failures starting 02:17, sustained 0% until S3 permission fix at 05:00](evidence/INC-0006-evidence.svg)

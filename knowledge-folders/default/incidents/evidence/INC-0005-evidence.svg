@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="285">
+  <rect width="700" height="285" rx="6" fill="#0f1117"/>
+  <rect x="1" y="1" width="698" height="283" rx="5" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <text x="14" y="22" fill="#e6edf3" font-family="Inter,-apple-system,sans-serif" font-size="12" font-weight="600">Payment Gateway — Transaction Error Rate — INC-0005</text>
+  <text x="14" y="38" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10">2026-06-15 · 13:00–14:30 ICT · payments.gateway.stripe · Payment Service</text>
+  <!-- grid -->
+  <line x1="65" y1="237" x2="685" y2="237" stroke="#21262d" stroke-width="1"/>
+  <line x1="65" y1="191" x2="685" y2="191" stroke="#21262d" stroke-width="1"/>
+  <line x1="65" y1="144" x2="685" y2="144" stroke="#21262d" stroke-width="1"/>
+  <line x1="65" y1="98" x2="685" y2="98" stroke="#21262d" stroke-width="1"/>
+  <line x1="65" y1="52" x2="685" y2="52" stroke="#21262d" stroke-width="1"/>
+  <line x1="65" y1="52" x2="65" y2="237" stroke="#30363d" stroke-width="1"/>
+  <!-- y-axis (0–100%) -->
+  <text x="60" y="241" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="end">0%</text>
+  <text x="60" y="195" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="end">25%</text>
+  <text x="60" y="148" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="end">50%</text>
+  <text x="60" y="102" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="end">75%</text>
+  <text x="60" y="56" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="end">100%</text>
+  <!-- x-axis: 90 min total, tick every 30 min -->
+  <text x="65" y="253" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="middle">13:00</text>
+  <text x="272" y="253" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="middle">13:30</text>
+  <text x="478" y="253" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="middle">14:00</text>
+  <text x="685" y="253" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="10" text-anchor="middle">14:30</text>
+  <!-- alert threshold 5% → y=228 -->
+  <line x1="65" y1="228" x2="685" y2="228" stroke="#ef4444" stroke-width="1" stroke-dasharray="5,3" opacity="0.6"/>
+  <text x="668" y="226" fill="#ef4444" font-family="Inter,-apple-system,sans-serif" font-size="9" text-anchor="end">5% alert</text>
+  <!-- area fills -->
+  <polygon points="65,236 99,235 120,56 168,54 203,52 237,52 341,52 444,52 444,237 65,237" fill="#f97316" opacity="0.1"/>
+  <polygon points="444,52 498,233 547,236 685,236 685,237 444,237" fill="#22c55e" opacity="0.08"/>
+  <!-- data lines -->
+  <polyline points="65,236 99,235 120,56 168,54 203,52 237,52 341,52 444,52" fill="none" stroke="#f97316" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="444,52 498,233 547,236 685,236" fill="none" stroke="#22c55e" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- annotation: ALERT 13:08 -->
+  <circle cx="120" cy="56" r="3.5" fill="#ef4444"/>
+  <line x1="120" y1="52" x2="120" y2="46" stroke="#ef4444" stroke-width="1"/>
+  <text x="124" y="45" fill="#ef4444" font-family="Inter,-apple-system,sans-serif" font-size="9" font-weight="600">ALERT 13:08 (98%)</text>
+  <!-- annotation: failover 13:55 -->
+  <circle cx="444" cy="52" r="3.5" fill="#fbbf24"/>
+  <line x1="444" y1="56" x2="444" y2="264" stroke="#fbbf24" stroke-width="1"/>
+  <text x="448" y="264" fill="#fbbf24" font-family="Inter,-apple-system,sans-serif" font-size="9">Failover to backup 13:55</text>
+  <!-- annotation: resolved 14:03 -->
+  <circle cx="498" cy="233" r="3.5" fill="#22c55e"/>
+  <line x1="498" y1="229" x2="498" y2="46" stroke="#22c55e" stroke-width="1" stroke-dasharray="2,2"/>
+  <text x="430" y="45" fill="#22c55e" font-family="Inter,-apple-system,sans-serif" font-size="9">Resolved 14:03</text>
+  <!-- legend -->
+  <line x1="14" y1="273" x2="30" y2="273" stroke="#f97316" stroke-width="2"/>
+  <text x="34" y="277" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="9">Incident</text>
+  <line x1="80" y1="273" x2="96" y2="273" stroke="#22c55e" stroke-width="2"/>
+  <text x="100" y="277" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="9">Recovered</text>
+  <line x1="156" y1="273" x2="172" y2="273" stroke="#ef4444" stroke-width="1" stroke-dasharray="4,2"/>
+  <text x="176" y="277" fill="#7d8590" font-family="Inter,-apple-system,sans-serif" font-size="9">Alert threshold</text>
+</svg>

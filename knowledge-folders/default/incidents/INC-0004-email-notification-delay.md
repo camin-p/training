@@ -45,3 +45,7 @@ A configuration deployment at 05:45 ICT introduced a typo in the notification qu
 - No appointments were missed; delays were cosmetic (customers received late confirmation but appointments were correctly scheduled).
 - SLA classification: P4 requires resolution within 48 hours. Resolved in 6 hours 30 minutes.
 - 847 customers received delayed confirmation emails; all were delivered before end of business day.
+
+## Evidence
+
+![Email queue depth — steady backlog growth to 4800 messages, cleared after worker config fix at 17:00](evidence/INC-0004-evidence.svg)

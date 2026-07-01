@@ -1,4 +1,4 @@
-import type { GeminiAdapter, GeminiImagePart, KnowledgeIndexReader, OperationalLogger, PromptLoader } from "@/src/domain/ports";
+import type { GeminiAdapter, GeminiGenerateResult, GeminiImagePart, KnowledgeIndexReader, OperationalLogger, PromptLoader } from "@/src/domain/ports";
 import type { ChatErrorCode, SourceChunk } from "@/src/domain/types";
 import { retrieveRelevantChunks } from "./retrieval-service";
 import { loadPromptLayers } from "./prompt-service";
@@ -11,6 +11,13 @@ const NO_RELEVANT_SOURCE_MESSAGE =
 
 const INSUFFICIENT_GROUNDING_MESSAGE =
   "The available sources do not contain enough information to answer this question confidently.";
+
+const IMAGE_PATTERN_RETRIEVAL_PROMPT = [
+  "Analyze the attached incident graph only for retrieval keywords.",
+  "Extract graph pattern evidence: metric family, units, service/component labels, time range, threshold labels, wave/spike count, peak values, recovery markers, and mitigation annotations.",
+  "Do not include or rely on visible incident ticket IDs, incident numbers, or incident titles from the image.",
+  "Return one concise plain-text line of keywords and phrases. If a ticket ID such as INC-0000 is visible, omit it."
+].join(" ");
 
 export type GenerateAnswerOptions = {
   reader: KnowledgeIndexReader;
@@ -27,17 +34,58 @@ export type GenerateAnswerResult =
   | { ok: true; unsupported: { reason: "no_relevant_source" | "insufficient_grounding"; message: string }; chunks: SourceChunk[]; answer?: never }
   | { ok: false; code: Extract<ChatErrorCode, "gemini_config" | "gemini_call" | "prompt_load" | "index_unavailable" | "validation_failed">; message: string };
 
-function assembleContextWindow(question: string, chunks: SourceChunk[], composedPrompt: string): string {
+function sanitizeImagePatternAnalysis(text: string): string {
+  return text
+    .replace(/\bINC-\d+\b/gi, "")
+    .replace(/\b(ticket|incident)\s*(id|number|title)\s*:\s*[^\n,;]+/gi, "")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function buildRetrievalQuestion(question: string, imagePatternAnalysis?: string): string {
+  if (!imagePatternAnalysis) return question;
+  return `${question}\n\nImage graph pattern keywords: ${imagePatternAnalysis}`;
+}
+
+function assembleContextWindow(question: string, chunks: SourceChunk[], composedPrompt: string, imagePatternAnalysis?: string): string {
   const chunkSection =
     chunks.length > 0
       ? chunks.map((c) => `[${c.fullPath}]\n${c.textExcerpt}`).join("\n\n---\n\n")
       : "(no relevant source chunks found)";
 
-  return `${composedPrompt}\n\n## Source Context\n\n${chunkSection}\n\n## Question\n\n${question}`;
+  const imagePatternSection = imagePatternAnalysis
+    ? `\n\n## Attached Graph Pattern Analysis\n\n${imagePatternAnalysis}`
+    : "";
+
+  return `${composedPrompt}\n\n## Source Context\n\n${chunkSection}${imagePatternSection}\n\n## Question\n\n${question}`;
+}
+
+async function analyzeImagePatternForRetrieval(
+  gemini: GeminiAdapter,
+  imageParts?: GeminiImagePart[]
+): Promise<GeminiGenerateResult | undefined> {
+  if (!imageParts || imageParts.length === 0) return undefined;
+  const result = await gemini.generate(IMAGE_PATTERN_RETRIEVAL_PROMPT, imageParts);
+  if (!result.ok) return result;
+
+  return {
+    ok: true,
+    text: sanitizeImagePatternAnalysis(result.text)
+  };
 }
 
 export async function generateAnswer(question: string, options: GenerateAnswerOptions): Promise<GenerateAnswerResult> {
-  const retrieveResult = await retrieveRelevantChunks(question, {
+  const imagePatternResult = await analyzeImagePatternForRetrieval(options.gemini, options.imageParts);
+  if (imagePatternResult && !imagePatternResult.ok) {
+    options.logger?.warn("image_pattern_analysis_failed", { code: imagePatternResult.code });
+    return imagePatternResult;
+  }
+
+  const imagePatternAnalysis = imagePatternResult?.text;
+  const retrievalQuestion = buildRetrievalQuestion(question, imagePatternAnalysis);
+
+  const retrieveResult = await retrieveRelevantChunks(retrievalQuestion, {
     reader: options.reader,
     logger: options.logger,
     topK: options.topK
@@ -60,7 +108,12 @@ export async function generateAnswer(question: string, options: GenerateAnswerOp
     return promptResult;
   }
 
-  const contextWindow = assembleContextWindow(question, retrieveResult.chunks, promptResult.composedPrompt);
+  const contextWindow = assembleContextWindow(
+    question,
+    retrieveResult.chunks,
+    promptResult.composedPrompt,
+    imagePatternAnalysis
+  );
 
   const geminiResult = await options.gemini.generate(contextWindow, options.imageParts);
   if (!geminiResult.ok) {
