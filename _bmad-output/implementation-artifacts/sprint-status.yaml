@@ -91,3 +91,6 @@ development_status:
   5-5-add-incident-output-restriction-instructions: done
   5-6-verify-incident-use-case-questions-end-to-end: done
   epic-5-retrospective: optional
+
+  epic-6: in-progress
+  6-1-attach-image-to-chat-message-for-inline-gemini-analysis: ready-for-dev

@@ -90,7 +90,8 @@ export async function POST(request: Request) {
     reader: createJsonIndexReader(),
     loader: createPromptFileAdapter(),
     gemini: createGeminiAdapter(configResult.config),
-    logger: routeLogger
+    logger: routeLogger,
+    topK: 10
   });
 
   const response = toAgentResponse(result);
