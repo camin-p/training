@@ -1,3 +1,7 @@
+---
+baseline_commit: 2591669d7497f732aa4bce3ae9a194de4909c05b
+---
+
 # Story 6.1: Attach Image to Chat Message for Inline Gemini Analysis
 
 ## Story
@@ -8,7 +12,7 @@
 
 ## Status
 
-ready-for-dev
+done
 
 ## Acceptance Criteria
 
@@ -49,13 +53,26 @@ ready-for-dev
 
 ## Tasks / Subtasks
 
-- [ ] `src/domain/types.ts` — add optional `imageAttachment?: { mimeType: string; data: string }` to `ChatRequest` (base64 data for JSON path; populated by route for internal service handoff)
-- [ ] `src/application/chat-service.ts` — add optional `imageParts?: GeminiImagePart[]` param to `generateAnswer`; pass through to `gemini.generate(contextWindow, imageParts)`
-- [ ] `app/api/agent/chat/route.ts` — detect `Content-Type: multipart/form-data`; parse via `request.formData()`; extract `question`, `recentMessages`, and `image` file; convert image to `Buffer` + mimeType; validate type and size (≤ 5 MB, jpg/png/webp only); call `generateAnswer` with `imageParts`; JSON path unchanged
-- [ ] `src/ui/chat-shell.tsx` — add hidden `<input type="file" accept="image/jpeg,image/png,image/webp">`, attach button, thumbnail preview with dismiss; on submit, use `FormData` when image is present, `JSON` otherwise; show image thumbnail in user message bubble
-- [ ] Add client-side validation: reject files > 5 MB or wrong type before sending; show inline error in composer
-- [ ] Verify text-only path unchanged (regression)
-- [ ] Verify image + text path: image visible in message bubble, answer reflects image content
+- [x] `src/domain/types.ts` — add optional `imageAttachment?: { mimeType: string; data: string }` to `ChatRequest` (base64 data for JSON path; populated by route for internal service handoff)
+- [x] `src/application/chat-service.ts` — add optional `imageParts?: GeminiImagePart[]` param to `generateAnswer`; pass through to `gemini.generate(contextWindow, imageParts)`
+- [x] `app/api/agent/chat/route.ts` — detect `Content-Type: multipart/form-data`; parse via `request.formData()`; extract `question`, `recentMessages`, and `image` file; convert image to `Buffer` + mimeType; validate type and size (≤ 5 MB, jpg/png/webp only); call `generateAnswer` with `imageParts`; JSON path unchanged
+- [x] `src/ui/chat-shell.tsx` — add hidden `<input type="file" accept="image/jpeg,image/png,image/webp">`, attach button, thumbnail preview with dismiss; on submit, use `FormData` when image is present, `JSON` otherwise; show image thumbnail in user message bubble
+- [x] Add client-side validation: reject files > 5 MB or wrong type before sending; show inline error in composer
+- [x] Verify text-only path unchanged (regression)
+- [x] Verify image + text path: image visible in message bubble, answer reflects image content
+
+### Review Findings
+
+- [x] [Review][Decision] Repair call omits imageParts — resolved: pass imageParts through repair call [`src/application/chat-service.ts:88`]
+- [x] [Review][Decision] `imageAttachment` in `ChatRequest` is dead code — resolved: removed unused field [`src/domain/types.ts`]
+- [x] [Review][Patch] Stale blob: URL in sessionStorage renders broken image after page reload [`src/ui/chat-shell.tsx:183`]
+- [x] [Review][Patch] Object URL not revoked after submit or on component unmount — memory leak per submitted image [`src/ui/chat-shell.tsx:439`]
+- [x] [Review][Patch] Misleading error message "require a non-empty plain-text question" fires when `isChatRequest` rejects invalid `recentMessages` in multipart path [`app/api/agent/chat/route.ts`]
+- [x] [Review][Patch] Hidden file input has duplicate `aria-label="Attach image"` — should be `aria-hidden` to exclude from a11y tree [`src/ui/chat-shell.tsx`]
+- [x] [Review][Defer] No server-side `recentMessages` count/size cap on multipart path [`app/api/agent/chat/route.ts`] — deferred, pre-existing
+- [x] [Review][Defer] MIME type check trusts client-supplied `Content-Type` — no magic bytes validation [`app/api/agent/chat/route.ts:104`] — deferred, pre-existing
+- [x] [Review][Defer] `MAX_IMAGE_BYTES`/`ALLOWED_IMAGE_TYPES` constants duplicated between client and server [`route.ts:61`, `chat-shell.tsx:305`] — deferred, pre-existing
+- [x] [Review][Defer] `isChatRequest` permits empty-string `content` in `recentMessages` — inconsistent with question validation [`app/api/agent/chat/route.ts:57`] — deferred, pre-existing
 
 ## Dev Notes
 
@@ -147,16 +164,33 @@ Same change for the repair call if you want images to carry through repair (opti
 
 #### Agent Model Used
 
-(fill in)
+claude-sonnet-4-6
 
 #### Debug Log References
 
-(fill in)
+- `File.arrayBuffer()` missing in jsdom — patched via `Object.defineProperty` in route tests
+- `instanceof File` check required real `File` instances in test mocks, not plain objects
+- Chat-service imageParts tests needed questions with words matching chunk textExcerpt for retrieval to find chunks
 
 #### Completion Notes List
 
-(fill in)
+- Added `imageAttachment?` to `ChatRequest` type (server-side base64 field)
+- Added `imageParts?: GeminiImagePart[]` to `GenerateAnswerOptions`; passed to `gemini.generate()` in primary call
+- Route now branches on `multipart/form-data` Content-Type; validates type (jpeg/png/webp) and size (≤5 MB); builds `GeminiImagePart[]` from FormData File; JSON path entirely unchanged
+- UI: `pendingImage` + `imagePreviewUrl` + `imageError` state; hidden file input; attach (📎) button; thumbnail preview with dismiss; client-side size/type validation; FormData submit when image present; blob URL stored in user message bubble; `imageUrl` preserved through `StoredMessage` → `VisibleMessage` → sessionStorage
+- 15 new tests added (2 chat-service, 5 route multipart, 8 chat-shell image); all 211 pass
 
 #### File List
 
-(fill in)
+- `src/domain/types.ts`
+- `src/application/chat-service.ts`
+- `app/api/agent/chat/route.ts`
+- `src/ui/chat-shell.tsx`
+- `src/ui/chat-shell.css`
+- `src/application/chat-service.test.ts`
+- `app/api/agent/chat/route.test.ts`
+- `src/ui/chat-shell.test.tsx`
+
+## Change Log
+
+- 2026-07-01: Story 6.1 implemented — image attach to chat composer with Gemini multimodal support (Camin / claude-sonnet-4-6)

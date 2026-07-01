@@ -231,4 +231,89 @@ describe("POST /api/agent/chat", () => {
 
     infoSpy.mockRestore();
   });
+
+  function makeMultipartRequest(fields: {
+    question?: string;
+    image?: { name: string; type: string; bytes: Uint8Array } | null;
+  }) {
+    const fieldMap = new Map<string, string | File | null>();
+    if (fields.question !== undefined) fieldMap.set("question", fields.question);
+    if (fields.image !== undefined) {
+      if (fields.image === null) {
+        fieldMap.set("image", null);
+      } else {
+        const img = fields.image;
+        const file = new File([img.bytes], img.name, { type: img.type });
+        Object.defineProperty(file, "arrayBuffer", {
+          value: async () => img.bytes.buffer as ArrayBuffer,
+          configurable: true
+        });
+        fieldMap.set("image", file);
+      }
+    }
+
+    const mockFormData = { get: (key: string) => fieldMap.get(key) ?? null } as unknown as FormData;
+
+    return {
+      headers: { get: (h: string) => h === "content-type" ? "multipart/form-data; boundary=xxx" : null },
+      formData: async () => mockFormData
+    } as unknown as Request;
+  }
+
+  it("accepts multipart/form-data with a valid image and passes imageParts to generateAnswer", async () => {
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
+    const response = await POST(makeMultipartRequest({ question: "What is in this image?", image: { name: "photo.jpg", type: "image/jpeg", bytes } }));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.ok).toBe(true);
+    expect(mocks.generateAnswer).toHaveBeenCalledWith(
+      "What is in this image?",
+      expect.objectContaining({
+        imageParts: expect.arrayContaining([
+          expect.objectContaining({ mimeType: "image/jpeg" })
+        ])
+      })
+    );
+  });
+
+  it("rejects multipart images with unsupported MIME types with a 400 error", async () => {
+    const bytes = new Uint8Array([0x47, 0x49, 0x46]);
+    const response = await POST(makeMultipartRequest({ question: "Question?", image: { name: "anim.gif", type: "image/gif", bytes } }));
+    const body = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(body.ok).toBe(false);
+    expect(body.error.message).toMatch(/jpeg|png|webp/i);
+  });
+
+  it("rejects multipart images larger than 5 MB with a 400 error", async () => {
+    const bigBytes = new Uint8Array(5 * 1024 * 1024 + 1);
+    const response = await POST(makeMultipartRequest({ question: "Question?", image: { name: "big.jpg", type: "image/jpeg", bytes: bigBytes } }));
+    const body = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(body.ok).toBe(false);
+    expect(body.error.message).toMatch(/5 MB/i);
+  });
+
+  it("accepts multipart without image and calls generateAnswer with no imageParts", async () => {
+    const response = await POST(makeMultipartRequest({ question: "Text-only question?" }));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.ok).toBe(true);
+    expect(mocks.generateAnswer).toHaveBeenCalledWith(
+      "Text-only question?",
+      expect.objectContaining({ imageParts: undefined })
+    );
+  });
+
+  it("rejects multipart with missing question with a 400 error", async () => {
+    const response = await POST(makeMultipartRequest({}));
+    const body = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(body.ok).toBe(false);
+  });
 });

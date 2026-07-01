@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ChangeEvent,
   FormEvent,
   KeyboardEvent,
   RefCallback,
@@ -29,12 +30,14 @@ type VisibleMessage = ChatMessage & {
   presentation?: "runtime-error" | "unsupported";
   references?: Reference[];
   diagnostics?: MessageDiagnostics;
+  imageUrl?: string;
 };
 
 type StoredMessage = ChatMessage & {
   presentation?: "runtime-error" | "unsupported";
   references?: Reference[];
   diagnostics?: MessageDiagnostics;
+  imageUrl?: string;
 };
 
 type ActiveReference = {
@@ -180,6 +183,10 @@ function sanitizeStoredMessage(value: unknown): StoredMessage | null {
     sanitizedMessage.references = dedupeReferences(candidate.references);
   }
 
+  if (typeof candidate.imageUrl === "string" && candidate.imageUrl.trim().length > 0 && !candidate.imageUrl.startsWith("blob:")) {
+    sanitizedMessage.imageUrl = candidate.imageUrl;
+  }
+
   if (
     candidate.diagnostics &&
     typeof candidate.diagnostics === "object" &&
@@ -298,11 +305,18 @@ function getServerSessionSnapshot(): VisibleMessage[] {
   return EMPTY_VISIBLE_MESSAGES;
 }
 
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
 export function ChatShell() {
   const [question, setQuestion] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeReference, setActiveReference] = useState<ActiveReference | null>(null);
+  const [pendingImage, setPendingImage] = useState<File | null>(null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
   const referenceButtonRefs = useRef(new Map<string, HTMLElement>());
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const messages = useSyncExternalStore(
     subscribeSessionHistory,
     getSessionSnapshot,
@@ -313,6 +327,20 @@ export function ChatShell() {
   useEffect(() => {
     const composer = document.getElementById("question");
     composer?.focus();
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl);
+    };
+  }, [imagePreviewUrl]);
+
+  useEffect(() => {
+    return () => {
+      readStoredMessages().forEach((msg) => {
+        if (msg.imageUrl?.startsWith("blob:")) URL.revokeObjectURL(msg.imageUrl);
+      });
+    };
   }, []);
 
   useEffect(() => {
@@ -365,38 +393,87 @@ export function ChatShell() {
     }
   }
 
+  function handleImageFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    if (!file) return;
+
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      setImageError("Only jpeg, png, and webp images are supported.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setImageError("Image must be under 5 MB.");
+      event.target.value = "";
+      return;
+    }
+
+    setImageError(null);
+    if (imagePreviewUrl) {
+      URL.revokeObjectURL(imagePreviewUrl);
+    }
+    const url = URL.createObjectURL(file);
+    setPendingImage(file);
+    setImagePreviewUrl(url);
+  }
+
+  function dismissImage() {
+    if (imagePreviewUrl) {
+      URL.revokeObjectURL(imagePreviewUrl);
+    }
+    setPendingImage(null);
+    setImagePreviewUrl(null);
+    setImageError(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }
+
   async function submitQuestion() {
     if (!canSubmit) {
       return;
     }
 
     const submittedQuestion = question;
+    const submittedImage = pendingImage;
+    const submittedImageUrl = imagePreviewUrl;
     const currentStoredMessages = readStoredMessages();
     const recentMessages = currentStoredMessages
       .map(({ role, content }) => ({ role, content }))
       .slice(-MAX_RECENT_MESSAGES);
-    const userMessage: ChatMessage = {
+    const userMessage: StoredMessage = {
       role: "user",
-      content: submittedQuestion
+      content: submittedQuestion,
+      imageUrl: submittedImageUrl ?? undefined
     };
 
     setIsSubmitting(true);
     setSessionMessages([...currentStoredMessages, userMessage]);
     setQuestion("");
+    setPendingImage(null);
+    setImagePreviewUrl(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
 
-    const chatRequest: ChatRequest = {
-      question: submittedQuestion,
-      recentMessages
-    };
+    let fetchInit: RequestInit;
+    if (submittedImage) {
+      const formData = new FormData();
+      formData.append("question", submittedQuestion);
+      formData.append("recentMessages", JSON.stringify(recentMessages));
+      formData.append("image", submittedImage);
+      fetchInit = { method: "POST", body: formData };
+    } else {
+      const chatRequest: ChatRequest = { question: submittedQuestion, recentMessages };
+      fetchInit = {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(chatRequest)
+      };
+    }
 
     try {
-      const response = await fetch("/api/agent/chat", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify(chatRequest)
-      });
+      const response = await fetch("/api/agent/chat", fetchInit);
       const agentResponse = (await response.json()) as AgentResponse;
       const latestMessages = readStoredMessages();
       const hasValidReferences =
@@ -528,6 +605,13 @@ export function ChatShell() {
                     ? "Unsupported"
                     : "Assistant"}
               </p>
+              {message.role === "user" && message.imageUrl ? (
+                <img
+                  src={message.imageUrl}
+                  alt="Attached image"
+                  className="message-image-thumbnail"
+                />
+              ) : null}
               <p>{message.content}</p>
               {message.role === "assistant" && message.references && message.references.length > 0 ? (
                 <section className="reference-section" aria-label="References for this answer">
@@ -674,7 +758,37 @@ export function ChatShell() {
 
         <form className="composer" aria-label="Chat composer" onSubmit={handleSubmit}>
           <label htmlFor="question">Ask a question about the configured knowledge folder.</label>
+          {imageError ? (
+            <p className="composer-image-error" role="alert">
+              {imageError}
+            </p>
+          ) : null}
+          {imagePreviewUrl ? (
+            <div className="composer-image-preview">
+              <img src={imagePreviewUrl} alt="Image to attach" className="composer-image-thumbnail" />
+              <button type="button" className="composer-image-dismiss" onClick={dismissImage} aria-label="Remove attached image">
+                ×
+              </button>
+            </div>
+          ) : null}
           <div className="composer-row">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              aria-hidden={true}
+              tabIndex={-1}
+              className="composer-file-input"
+              onChange={handleImageFileChange}
+            />
+            <button
+              type="button"
+              className="composer-attach-button"
+              aria-label="Attach image"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              📎
+            </button>
             <textarea
               id="question"
               name="question"

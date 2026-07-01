@@ -1163,7 +1163,7 @@ describe("ChatShell", () => {
     expect(css).toContain("@media (max-width: 767px)");
     expect(css).toContain("grid-template-columns: 1fr");
     expect(css).toContain("max-width: min(760px, 100%)");
-    expect(css).toMatch(/\.composer button\s*{[\s\S]*min-height:\s*44px/);
+    expect(css).toMatch(/\.composer button\[type="submit"\]\s*{[\s\S]*min-height:\s*44px/);
     expect(css).toMatch(/\.(assistant-card|message-card)[\s\S]*min-height:\s*44px/);
     expect(css).toContain("overflow-wrap: anywhere");
     expect(css).toMatch(/\.reference-card\s*{[\s\S]*min-width:\s*0/);
@@ -1430,5 +1430,167 @@ describe("ChatShell", () => {
     expect(source).toContain("function getServerSessionSnapshot(): VisibleMessage[]");
     expect(source).toContain("getServerSessionSnapshot");
     expect(source).not.toContain("useSyncExternalStore(subscribeSessionHistory, getSessionSnapshot, () => [])");
+  });
+
+  it("renders an attach image button in the composer", () => {
+    render(<ChatShell />);
+
+    expect(screen.getByRole("button", { name: /attach image/i })).toBeTruthy();
+  });
+
+  it("shows a thumbnail preview after a valid image is selected", async () => {
+    render(<ChatShell />);
+
+    const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]');
+    expect(fileInput).toBeTruthy();
+
+    const file = new File([new Uint8Array([0xff, 0xd8])], "photo.jpg", { type: "image/jpeg" });
+    Object.defineProperty(URL, "createObjectURL", { value: vi.fn(() => "blob:fake-url"), configurable: true });
+
+    fireEvent.change(fileInput!, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(screen.getByAltText("Image to attach")).toBeTruthy();
+    });
+  });
+
+  it("shows an inline error for oversized images and does not show a preview", async () => {
+    render(<ChatShell />);
+
+    const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]');
+    const bigBuffer = new Uint8Array(5 * 1024 * 1024 + 1);
+    const file = new File([bigBuffer], "big.jpg", { type: "image/jpeg" });
+
+    fireEvent.change(fileInput!, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toBeTruthy();
+      expect(screen.getByRole("alert").textContent).toMatch(/5 MB/i);
+    });
+    expect(screen.queryByAltText("Image to attach")).toBeNull();
+  });
+
+  it("shows an inline error for unsupported image types and does not show a preview", async () => {
+    render(<ChatShell />);
+
+    const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]');
+    const file = new File([new Uint8Array([0x47, 0x49])], "anim.gif", { type: "image/gif" });
+
+    fireEvent.change(fileInput!, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toMatch(/jpeg|png|webp/i);
+    });
+    expect(screen.queryByAltText("Image to attach")).toBeNull();
+  });
+
+  it("removes the thumbnail and error when the dismiss button is clicked", async () => {
+    render(<ChatShell />);
+
+    const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]');
+    const file = new File([new Uint8Array([0xff, 0xd8])], "photo.jpg", { type: "image/jpeg" });
+    Object.defineProperty(URL, "createObjectURL", { value: vi.fn(() => "blob:fake-url"), configurable: true });
+    Object.defineProperty(URL, "revokeObjectURL", { value: vi.fn(), configurable: true });
+
+    fireEvent.change(fileInput!, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(screen.getByAltText("Image to attach")).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /remove attached image/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByAltText("Image to attach")).toBeNull();
+    });
+  });
+
+  it("submits as FormData when an image is attached", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(JSON.stringify({ ok: true, references: [] })));
+
+    render(<ChatShell />);
+    Object.defineProperty(URL, "createObjectURL", { value: vi.fn(() => "blob:fake-url"), configurable: true });
+    Object.defineProperty(URL, "revokeObjectURL", { value: vi.fn(), configurable: true });
+
+    const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]');
+    const file = new File([new Uint8Array([0xff, 0xd8])], "photo.jpg", { type: "image/jpeg" });
+    fireEvent.change(fileInput!, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(screen.getByAltText("Image to attach")).toBeTruthy();
+    });
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+    fireEvent.change(composer, { target: { value: "What is in this image?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/agent/chat",
+        expect.objectContaining({
+          method: "POST",
+          body: expect.any(FormData)
+        })
+      );
+      const call = fetchMock.mock.calls[0];
+      expect(call[1]?.headers).toBeUndefined();
+    });
+  });
+
+  it("submits as JSON when no image is attached (regression)", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(JSON.stringify({ ok: true, references: [] })));
+
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+    fireEvent.change(composer, { target: { value: "Text-only question?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/agent/chat",
+        expect.objectContaining({
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: expect.stringContaining("Text-only question?")
+        })
+      );
+    });
+  });
+
+  it("shows the image thumbnail in the user message bubble after submit", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, references: [] }))
+    );
+
+    render(<ChatShell />);
+    Object.defineProperty(URL, "createObjectURL", { value: vi.fn(() => "blob:message-thumb"), configurable: true });
+    Object.defineProperty(URL, "revokeObjectURL", { value: vi.fn(), configurable: true });
+
+    const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]');
+    const file = new File([new Uint8Array([0xff, 0xd8])], "photo.jpg", { type: "image/jpeg" });
+    fireEvent.change(fileInput!, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(screen.getByAltText("Image to attach")).toBeTruthy();
+    });
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+    fireEvent.change(composer, { target: { value: "Describe this image." } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await waitFor(() => {
+      expect(screen.getByAltText("Attached image")).toBeTruthy();
+    });
   });
 });

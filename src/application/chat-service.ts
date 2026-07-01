@@ -1,4 +1,4 @@
-import type { GeminiAdapter, KnowledgeIndexReader, OperationalLogger, PromptLoader } from "@/src/domain/ports";
+import type { GeminiAdapter, GeminiImagePart, KnowledgeIndexReader, OperationalLogger, PromptLoader } from "@/src/domain/ports";
 import type { ChatErrorCode, SourceChunk } from "@/src/domain/types";
 import { retrieveRelevantChunks } from "./retrieval-service";
 import { loadPromptLayers } from "./prompt-service";
@@ -19,6 +19,7 @@ export type GenerateAnswerOptions = {
   logger?: OperationalLogger;
   previousComposed?: string;
   topK?: number;
+  imageParts?: GeminiImagePart[];
 };
 
 export type GenerateAnswerResult =
@@ -61,7 +62,7 @@ export async function generateAnswer(question: string, options: GenerateAnswerOp
 
   const contextWindow = assembleContextWindow(question, retrieveResult.chunks, promptResult.composedPrompt);
 
-  const geminiResult = await options.gemini.generate(contextWindow);
+  const geminiResult = await options.gemini.generate(contextWindow, options.imageParts);
   if (!geminiResult.ok) {
     options.logger?.warn("answer_generation_failed", {
       code: geminiResult.code,
@@ -84,7 +85,7 @@ export async function generateAnswer(question: string, options: GenerateAnswerOp
   if (!validationResult.ok) {
     const retrievedCount = retrieveResult.chunks.length;
     const repairPrompt = buildRepairPrompt(contextWindow, validationResult.failures);
-    const repairResult = await options.gemini.generate(repairPrompt);
+    const repairResult = await options.gemini.generate(repairPrompt, options.imageParts);
 
     if (!repairResult.ok) {
       options.logger?.warn("validation_failed", { reason: "repair_gemini_error", retrievedCount });

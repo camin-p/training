@@ -539,5 +539,47 @@ describe("chat-service", () => {
       expect(generatedLog).toBeDefined();
       expect(generatedLog?.metadata).toMatchObject({ retrievedCount: 1, repaired: true });
     });
+
+    it("passes imageParts to gemini.generate when provided", async () => {
+      const chunks = [makeChunk("a", "Ford incident SLA policy details")];
+      const capturedArgs: unknown[] = [];
+      const capturingAdapter: GeminiAdapter = {
+        generate: async (prompt, imageParts) => {
+          capturedArgs.push({ prompt, imageParts });
+          return { ok: true, text: "Answer with image context." };
+        }
+      };
+      const imageParts = [{ mimeType: "image/jpeg", data: Buffer.from("fake-image") }];
+
+      await generateAnswer("What is the SLA incident policy?", {
+        reader: readerFor(chunks),
+        loader: loaderFor("system prompt"),
+        gemini: capturingAdapter,
+        imageParts
+      });
+
+      expect(capturedArgs.length).toBeGreaterThan(0);
+      expect((capturedArgs[0] as { imageParts: unknown }).imageParts).toEqual(imageParts);
+    });
+
+    it("calls gemini.generate with undefined imageParts when none provided", async () => {
+      const chunks = [makeChunk("a", "Ford incident SLA policy details")];
+      const capturedArgs: unknown[] = [];
+      const capturingAdapter: GeminiAdapter = {
+        generate: async (prompt, imageParts) => {
+          capturedArgs.push({ prompt, imageParts });
+          return { ok: true, text: "Text-only answer." };
+        }
+      };
+
+      await generateAnswer("What is the SLA incident policy?", {
+        reader: readerFor(chunks),
+        loader: loaderFor("system prompt"),
+        gemini: capturingAdapter
+      });
+
+      expect(capturedArgs.length).toBeGreaterThan(0);
+      expect((capturedArgs[0] as { imageParts: unknown }).imageParts).toBeUndefined();
+    });
   });
 });

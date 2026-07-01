@@ -1,5 +1,12 @@
 # Deferred Work
 
+## Deferred from: code review of 6-1-attach-image-to-chat-message-for-inline-gemini-analysis (2026-07-01)
+
+- No server-side `recentMessages` count/size cap on multipart path — client trims to 20 but crafted POST can send unbounded history to Gemini; pre-existing issue on JSON path too
+- MIME type check trusts client-supplied `Content-Type` — no magic bytes validation; attacker can label arbitrary binary as `image/jpeg`; Gemini is last line of defense
+- `MAX_IMAGE_BYTES`/`ALLOWED_IMAGE_TYPES` constants duplicated between `route.ts` and `chat-shell.tsx` — if one diverges, client accepts what server rejects; shared constants module would fix
+- `isChatRequest` permits empty-string `content` in `recentMessages` — inconsistent with question validation; low impact; pre-existing on JSON path
+
 ## Deferred from: code review of 5-3-add-incident-validation-instructions (2026-07-01)
 
 - Binary grounded/ungrounded breaks on multi-ticket queries — system-level design decision; current system behavior is already binary via guard-rail; partial-grounding support requires multi-file changes; track for story 5.6 E2E verification
