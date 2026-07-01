@@ -1,5 +1,5 @@
 # generated: 2026-06-30T20:17:31+07:00
-# last_updated: 2026-07-01T11:41:03+07:00
+# last_updated: 2026-07-01T12:30:00+07:00
 # project: ford-training
 # project_key: NOKEY
 # tracking_system: file-system
@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-06-30T20:17:31+07:00
-last_updated: 2026-07-01T11:41:03+07:00
+last_updated: 2026-07-01T12:30:00+07:00
 project: ford-training
 project_key: NOKEY
 tracking_system: file-system
@@ -74,8 +74,8 @@ development_status:
   3-6-return-the-structured-chat-api-envelope: done
   epic-3-retrospective: optional
 
-  epic-4: backlog
-  4-1-render-grounded-answers-with-attached-references: backlog
+  epic-4: in-progress
+  4-1-render-grounded-answers-with-attached-references: done
   4-2-display-full-file-level-reference-cards: backlog
   4-3-support-multiple-deduplicated-references: backlog
   4-4-open-accessible-reference-details: backlog

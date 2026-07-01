@@ -131,6 +131,60 @@ h2 {
   white-space: pre-wrap;
 }
 
+.reference-section {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.reference-section h2 {
+  margin-bottom: 0;
+  color: var(--accent);
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.reference-list {
+  display: grid;
+  gap: 8px;
+}
+
+.reference-card {
+  min-width: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 10px;
+  background: var(--surface-muted);
+}
+
+.reference-path {
+  margin-bottom: 8px;
+  font-family: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.reference-metadata {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.reference-metadata p {
+  margin: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  padding: 2px 6px;
+  background: var(--surface-panel);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .message-author {
   margin: 0 0 4px;
   color: var(--primary);

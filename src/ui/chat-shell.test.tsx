@@ -267,6 +267,223 @@ describe("ChatShell", () => {
     expect(screen.getByText("What sources are configured?")).toBeTruthy();
   });
 
+  it("renders grounded answer references in the same assistant message", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          answer: "The onboarding guide is in the launch folder.",
+          references: [
+            {
+              fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/guides/onboarding.md",
+              fileType: "markdown",
+              section: "Launch checklist"
+            },
+            {
+              fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/reports/launch.xlsx",
+              fileType: "excel",
+              workbookSheet: "Readiness",
+              page: 2
+            }
+          ]
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Where is onboarding documented?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const answer = await screen.findByText("The onboarding guide is in the launch folder.");
+    const assistantArticle = answer.closest("article");
+
+    expect(assistantArticle).toBeTruthy();
+    expect(within(assistantArticle as HTMLElement).getByRole("heading", { name: "References" })).toBeTruthy();
+    expect(within(assistantArticle as HTMLElement).getByText(/guides\/onboarding\.md/)).toBeTruthy();
+    expect(within(assistantArticle as HTMLElement).getByText("Type: markdown")).toBeTruthy();
+    expect(within(assistantArticle as HTMLElement).getByText("Section: Launch checklist")).toBeTruthy();
+    expect(within(assistantArticle as HTMLElement).getByText("Sheet: Readiness")).toBeTruthy();
+    expect(within(assistantArticle as HTMLElement).getByText("Page: 2")).toBeTruthy();
+    expect(within(assistantArticle as HTMLElement).queryByRole("button", { name: /references/i })).toBeNull();
+  });
+
+  it("preserves prior answer references when submitting the next question", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            answer: "First grounded answer",
+            references: [
+              {
+                fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/first.md",
+                fileType: "markdown"
+              }
+            ]
+          })
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            answer: "Second grounded answer",
+            references: [
+              {
+                fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/second.md",
+                fileType: "markdown"
+              }
+            ]
+          })
+        )
+      );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "First question" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("First grounded answer");
+
+    fireEvent.change(composer, { target: { value: "Second question" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("Second grounded answer");
+
+    expect(screen.getByText(/first\.md/)).toBeTruthy();
+    expect(screen.getByText(/second\.md/)).toBeTruthy();
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "/api/agent/chat",
+      expect.objectContaining({
+        body: JSON.stringify({
+          question: "Second question",
+          recentMessages: [
+            { role: "user", content: "First question" },
+            { role: "assistant", content: "First grounded answer" }
+          ]
+        })
+      })
+    );
+  });
+
+  it("does not present grounded answers without references as source-backed", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          answer: "This answer should not be shown as grounded.",
+          references: []
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Give me a grounded answer." } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const alert = await screen.findByRole("alert");
+
+    expect(alert.textContent).toContain("The answer did not pass validation.");
+    expect(screen.queryByText("This answer should not be shown as grounded.")).toBeNull();
+  });
+
+  it("fails closed when a grounded answer contains malformed references", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          answer: "Malformed reference answer",
+          references: [
+            {
+              fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/good.md",
+              fileType: "markdown"
+            },
+            {
+              fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/bad.md",
+              fileType: "md"
+            }
+          ]
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Return malformed references" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const alert = await screen.findByRole("alert");
+
+    expect(alert.textContent).toContain("The answer did not pass validation.");
+    expect(screen.queryByText("Malformed reference answer")).toBeNull();
+  });
+
+  it("does not render whitespace-only answers as grounded", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          answer: "   ",
+          references: [
+            {
+              fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/source.md",
+              fileType: "markdown"
+            }
+          ]
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Return whitespace answer" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const alert = await screen.findByRole("alert");
+
+    expect(alert.textContent).toContain("The answer did not pass validation.");
+    expect(screen.queryByText(/source\.md/)).toBeNull();
+  });
+
+  it("restores stored messages when optional reference metadata is malformed", () => {
+    window.sessionStorage.setItem(
+      "ford-training.chatShell.messages",
+      JSON.stringify([
+        {
+          role: "user",
+          content: "Stored question"
+        },
+        {
+          role: "assistant",
+          content: "Stored answer",
+          references: [{ fullPath: "C:/bad.md", fileType: "md" }]
+        }
+      ])
+    );
+
+    render(<ChatShell />);
+
+    expect(screen.getByText("Stored question")).toBeTruthy();
+    expect(screen.getByText("Stored answer")).toBeTruthy();
+    expect(screen.queryByText(/bad\.md/)).toBeNull();
+  });
+
   it("renders representative runtime error codes with specific next steps", async () => {
     const errorCases = [
       {
@@ -386,7 +603,18 @@ describe("ChatShell", () => {
 
   it("keeps messages keyboard reachable in logical message order", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify({ ok: true, answer: "Supported answer", references: [] }))
+      new Response(
+        JSON.stringify({
+          ok: true,
+          answer: "Supported answer",
+          references: [
+            {
+              fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/source.md",
+              fileType: "markdown"
+            }
+          ]
+        })
+      )
     );
     render(<ChatShell />);
 

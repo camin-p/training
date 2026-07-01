@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, KeyboardEvent, useEffect, useState, useSyncExternalStore } from "react";
-import type { AgentResponse, ChatErrorCode, ChatMessage, ChatRequest } from "@/src/domain/types";
+import type { AgentResponse, ChatErrorCode, ChatMessage, ChatRequest, Reference } from "@/src/domain/types";
 import "./chat-shell.css";
 
 const SESSION_HISTORY_KEY = "ford-training.chatShell.messages";
@@ -12,10 +12,12 @@ const ASSISTANT_PLACEHOLDER =
 type VisibleMessage = ChatMessage & {
   id: number;
   presentation?: "runtime-error";
+  references?: Reference[];
 };
 
 type StoredMessage = ChatMessage & {
   presentation?: "runtime-error";
+  references?: Reference[];
 };
 
 const EMPTY_VISIBLE_MESSAGES: VisibleMessage[] = [];
@@ -49,6 +51,45 @@ function isStoredChatMessage(value: unknown): value is ChatMessage {
     (candidate.role === "user" || candidate.role === "assistant") &&
     typeof candidate.content === "string"
   );
+}
+
+function isReference(value: unknown): value is Reference {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+
+  const candidate = value as Partial<Reference>;
+  const validFileTypes: Reference["fileType"][] = ["pdf", "docx", "markdown", "excel", "image"];
+
+  return (
+    typeof candidate.fullPath === "string" &&
+    validFileTypes.includes(candidate.fileType as Reference["fileType"]) &&
+    (candidate.workbookSheet === undefined || typeof candidate.workbookSheet === "string") &&
+    (candidate.page === undefined || typeof candidate.page === "number") &&
+    (candidate.section === undefined || typeof candidate.section === "string")
+  );
+}
+
+function sanitizeStoredMessage(value: unknown): StoredMessage | null {
+  if (!isStoredChatMessage(value)) {
+    return null;
+  }
+
+  const candidate = value as Partial<StoredMessage>;
+  const sanitizedMessage: StoredMessage = {
+    role: value.role,
+    content: value.content
+  };
+
+  if (candidate.presentation === "runtime-error") {
+    sanitizedMessage.presentation = "runtime-error";
+  }
+
+  if (Array.isArray(candidate.references) && candidate.references.every(isReference)) {
+    sanitizedMessage.references = candidate.references;
+  }
+
+  return sanitizedMessage;
 }
 
 function toVisibleMessages(messages: StoredMessage[]): VisibleMessage[] {
@@ -86,12 +127,16 @@ function readStoredMessages(): StoredMessage[] {
 
     const parsedMessages: unknown = JSON.parse(storedMessages);
 
-    if (!Array.isArray(parsedMessages) || !parsedMessages.every(isStoredChatMessage)) {
+    if (!Array.isArray(parsedMessages)) {
       return fallbackMessages;
     }
 
-    fallbackMessages = parsedMessages;
-    return parsedMessages;
+    const sanitizedMessages = parsedMessages
+      .map(sanitizeStoredMessage)
+      .filter((message): message is StoredMessage => message !== null);
+
+    fallbackMessages = sanitizedMessages;
+    return sanitizedMessages;
   } catch {
     return fallbackMessages;
   }
@@ -170,15 +215,17 @@ export function ChatShell() {
     }
 
     const submittedQuestion = question;
-    const currentMessages = messages.map(({ role, content }) => ({ role, content }));
-    const recentMessages = currentMessages.slice(-MAX_RECENT_MESSAGES);
+    const currentStoredMessages = readStoredMessages();
+    const recentMessages = currentStoredMessages
+      .map(({ role, content }) => ({ role, content }))
+      .slice(-MAX_RECENT_MESSAGES);
     const userMessage: ChatMessage = {
       role: "user",
       content: submittedQuestion
     };
 
     setIsSubmitting(true);
-    setSessionMessages([...currentMessages, userMessage]);
+    setSessionMessages([...currentStoredMessages, userMessage]);
     setQuestion("");
 
     const chatRequest: ChatRequest = {
@@ -196,11 +243,27 @@ export function ChatShell() {
       });
       const agentResponse = (await response.json()) as AgentResponse;
       const latestMessages = readStoredMessages();
+      const hasValidReferences =
+        Array.isArray(agentResponse.references) && agentResponse.references.every(isReference);
+      const responseReferences = hasValidReferences ? agentResponse.references : [];
+      const answerText = typeof agentResponse.answer === "string" ? agentResponse.answer.trim() : "";
 
       if (agentResponse.ok) {
+        if (typeof agentResponse.answer === "string" && (!answerText || responseReferences.length === 0)) {
+          const assistantMessage: StoredMessage = {
+            role: "assistant",
+            presentation: "runtime-error",
+            content: runtimeErrorGuidance.validation_failed
+          };
+
+          setSessionMessages([...latestMessages, assistantMessage]);
+          return;
+        }
+
         const assistantMessage: StoredMessage = {
           role: "assistant",
-          content: agentResponse.answer ?? ASSISTANT_PLACEHOLDER
+          content: agentResponse.answer ?? ASSISTANT_PLACEHOLDER,
+          references: agentResponse.answer ? responseReferences : undefined
         };
 
         setSessionMessages([...latestMessages, assistantMessage]);
@@ -276,9 +339,43 @@ export function ChatShell() {
               key={message.id}
               role={message.presentation === "runtime-error" ? "alert" : undefined}
               tabIndex={0}
-            >
+          >
               <p className="message-author">{message.role === "user" ? "You" : "Assistant"}</p>
               <p>{message.content}</p>
+              {message.role === "assistant" && message.references && message.references.length > 0 ? (
+                <section className="reference-section" aria-label="References for this answer">
+                  <h2>References</h2>
+                  <div className="reference-list">
+                    {message.references.map((reference, index) => (
+                      <div
+                        className="reference-card"
+                        key={[
+                          index,
+                          reference.fullPath,
+                          reference.fileType,
+                          reference.workbookSheet,
+                          reference.page,
+                          reference.section
+                        ].join("|")}
+                      >
+                        <p className="reference-path">{reference.fullPath}</p>
+                        <div className="reference-metadata">
+                          <p>Type: {reference.fileType}</p>
+                          {reference.workbookSheet ? (
+                            <p>Sheet: {reference.workbookSheet}</p>
+                          ) : null}
+                          {reference.page !== undefined ? (
+                            <p>Page: {reference.page}</p>
+                          ) : null}
+                          {reference.section ? (
+                            <p>Section: {reference.section}</p>
+                          ) : null}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
             </article>
           ))}
           {isSubmitting ? (
