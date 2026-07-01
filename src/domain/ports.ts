@@ -12,6 +12,10 @@ export type KnowledgeIndexWriter = {
   write(index: KnowledgeIndex): Promise<void>;
 };
 
+export type KnowledgeIndexReader = {
+  read(): Promise<KnowledgeIndex>;
+};
+
 export type OperationalLogger = {
   warn(event: string, metadata: Record<string, string | number | boolean | null>): void;
   info(event: string, metadata: Record<string, string | number | boolean | null>): void;

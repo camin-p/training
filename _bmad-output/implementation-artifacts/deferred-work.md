@@ -1,5 +1,11 @@
 # Deferred Work
 
+## Deferred from: code review of 3-1-retrieve-relevant-source-chunks-for-a-question (2026-07-01)
+
+- No runtime schema validation on `JSON.parse` cast [`src/adapters/index/json-index-reader.ts:12`] — prototype trust model; add Zod/schema validation when production hardening is prioritized
+- Naive substring matching lacks word-boundary tokenization: "cat" matches "category" [`src/application/retrieval-service.ts:30`] — intentional per architecture; vector DB explicitly deferred in ARCHITECTURE-SPINE.md
+- Negative `topK` silently returns wrong slice count [`src/application/retrieval-service.ts:15`] — internal API only in v1; clamp when topK becomes user-configurable
+
 ## Deferred from: code review of 2-6-build-index-status-and-privacy-limited-operational-logs (2026-07-01)
 
 - `generatedAt` in `indexing_complete` log metadata is redundant with the index field [`indexing-service.ts:72`] — minor cosmetic; remove if log verbosity becomes a concern

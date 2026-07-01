@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-06-30T20:17:31+07:00
-last_updated: 2026-07-01T10:00:00+07:00
+last_updated: 2026-07-01T14:00:00+07:00
 project: ford-training
 project_key: NOKEY
 tracking_system: file-system
@@ -65,8 +65,8 @@ development_status:
   2-6-build-index-status-and-privacy-limited-operational-logs: done
   epic-2-retrospective: optional
 
-  epic-3: backlog
-  3-1-retrieve-relevant-source-chunks-for-a-question: backlog
+  epic-3: in-progress
+  3-1-retrieve-relevant-source-chunks-for-a-question: done
   3-2-load-prompt-layers-in-deterministic-order: backlog
   3-3-generate-grounded-answers-with-gemini-server-side: backlog
   3-4-return-safe-unsupported-answers: backlog
