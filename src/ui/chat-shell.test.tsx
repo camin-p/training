@@ -551,6 +551,207 @@ describe("ChatShell", () => {
     expect(within(assistantArticle).queryByText("Section")).toBeNull();
   });
 
+  it("opens reference details by click with full path, file type, and locator metadata", async () => {
+    const referencedPath =
+      "C:/Users/camin/workspace/ford-training/knowledge-folders/default/details.xlsx";
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          answer: "The answer has selectable reference details.",
+          references: [
+            {
+              fullPath: referencedPath,
+              fileType: "excel",
+              workbookSheet: "Readiness",
+              page: 4,
+              section: "Launch risks"
+            }
+          ]
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Open reference details" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await screen.findByText("The answer has selectable reference details.");
+    fireEvent.click(screen.getByRole("button", { name: /open reference details for details\.xlsx/i }));
+
+    const details = screen.getByRole("region", { name: /reference details for details\.xlsx/i });
+
+    expect(within(details).getByText("Full path")).toBeTruthy();
+    expect(within(details).getByText(referencedPath)).toBeTruthy();
+    expect(within(details).getByText("File type")).toBeTruthy();
+    expect(within(details).getByText("excel")).toBeTruthy();
+    expect(within(details).getByText("Sheet")).toBeTruthy();
+    expect(within(details).getByText("Readiness")).toBeTruthy();
+    expect(within(details).getByText("Page")).toBeTruthy();
+    expect(within(details).getByText("4")).toBeTruthy();
+    expect(within(details).getByText("Section")).toBeTruthy();
+    expect(within(details).getByText("Launch risks")).toBeTruthy();
+  });
+
+  it("opens reference details by keyboard activation", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          answer: "Keyboard users can inspect references.",
+          references: [
+            {
+              fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/keyboard.md",
+              fileType: "markdown"
+            }
+          ]
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Keyboard open reference details" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await screen.findByText("Keyboard users can inspect references.");
+    const referenceButton = screen.getByRole("button", {
+      name: /open reference details for keyboard\.md/i
+    });
+    referenceButton.focus();
+    fireEvent.keyDown(referenceButton, { key: "Enter" });
+
+    expect(screen.getByRole("region", { name: /reference details for keyboard\.md/i })).toBeTruthy();
+  });
+
+  it("closes reference details with Escape and returns focus to the originating reference card", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          answer: "Escape closes selected reference details.",
+          references: [
+            {
+              fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/escape.pdf",
+              fileType: "pdf",
+              page: 8
+            }
+          ]
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Escape reference details" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await screen.findByText("Escape closes selected reference details.");
+    const referenceButton = screen.getByRole("button", {
+      name: /open reference details for escape\.pdf/i
+    });
+    fireEvent.click(referenceButton);
+
+    expect(screen.getByRole("region", { name: /reference details for escape\.pdf/i })).toBeTruthy();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(screen.queryByRole("region", { name: /reference details for escape\.pdf/i })).toBeNull();
+    expect(document.activeElement).toBe(referenceButton);
+  });
+
+  it("keeps only one reference details view open at a time", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          answer: "Only one reference details panel should stay open.",
+          references: [
+            {
+              fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/first.md",
+              fileType: "markdown"
+            },
+            {
+              fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/second.pdf",
+              fileType: "pdf",
+              page: 2
+            }
+          ]
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Single details panel" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await screen.findByText("Only one reference details panel should stay open.");
+    fireEvent.click(screen.getByRole("button", { name: /open reference details for first\.md/i }));
+    expect(screen.getByRole("region", { name: /reference details for first\.md/i })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /open reference details for second\.pdf/i }));
+
+    expect(screen.queryByRole("region", { name: /reference details for first\.md/i })).toBeNull();
+    expect(screen.getByRole("region", { name: /reference details for second\.pdf/i })).toBeTruthy();
+    expect(screen.getAllByRole("region", { name: /reference details for/i })).toHaveLength(1);
+  });
+
+  it("distinguishes reference controls with the same file name", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          answer: "Two folders can contain the same file name.",
+          references: [
+            {
+              fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/team-a/source.md",
+              fileType: "markdown",
+              section: "Team A"
+            },
+            {
+              fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/team-b/source.md",
+              fileType: "markdown",
+              section: "Team B"
+            }
+          ]
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Duplicate basenames" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await screen.findByText("Two folders can contain the same file name.");
+    const referenceButtons = screen.getAllByRole("button", {
+      name: /open reference details for source\.md/i
+    });
+
+    expect(referenceButtons).toHaveLength(2);
+    expect(referenceButtons[0].getAttribute("aria-label")).toContain("team-a/source.md");
+    expect(referenceButtons[0].getAttribute("aria-label")).toContain("section Team A");
+    expect(referenceButtons[1].getAttribute("aria-label")).toContain("team-b/source.md");
+    expect(referenceButtons[1].getAttribute("aria-label")).toContain("section Team B");
+  });
+
   it("preserves prior answer references when submitting the next question", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")

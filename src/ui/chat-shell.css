@@ -37,6 +37,7 @@
 
 h1,
 h2,
+h3,
 p {
   margin-top: 0;
 }
@@ -151,6 +152,12 @@ h2 {
   gap: 8px;
 }
 
+.reference-item {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
 .reference-card {
   display: grid;
   min-width: 0;
@@ -160,6 +167,28 @@ h2 {
   padding: 10px;
   background: var(--surface-muted);
   overflow-wrap: anywhere;
+}
+
+.reference-card-button {
+  width: 100%;
+  min-height: 44px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.reference-card-button:hover,
+.reference-card-button[aria-expanded="true"] {
+  border-color: color-mix(in srgb, var(--primary) 42%, var(--border-subtle));
+  background: #f8fbff;
+}
+
+.reference-card-button:focus-visible {
+  border-color: var(--primary);
+  background: #f8fbff;
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .reference-details {
@@ -224,6 +253,41 @@ h2 {
 
 .reference-metadata .reference-field dd {
   color: var(--ink-primary);
+}
+
+.reference-detail-panel {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  border: 1px solid color-mix(in srgb, var(--primary) 34%, var(--border-subtle));
+  border-radius: 6px;
+  padding: 12px;
+  background: var(--surface-panel);
+  overflow-wrap: anywhere;
+}
+
+.reference-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.reference-detail-header h3 {
+  margin-bottom: 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.reference-detail-close {
+  min-height: 44px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 6px 10px;
+  background: var(--surface-muted);
+  color: var(--ink-primary);
+  font-weight: 600;
 }
 
 .message-author {

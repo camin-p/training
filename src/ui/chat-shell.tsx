@@ -1,6 +1,15 @@
 "use client";
 
-import { FormEvent, KeyboardEvent, useEffect, useState, useSyncExternalStore } from "react";
+import {
+  FormEvent,
+  KeyboardEvent,
+  RefCallback,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore
+} from "react";
 import type { AgentResponse, ChatErrorCode, ChatMessage, ChatRequest, Reference } from "@/src/domain/types";
 import "./chat-shell.css";
 
@@ -18,6 +27,11 @@ type VisibleMessage = ChatMessage & {
 type StoredMessage = ChatMessage & {
   presentation?: "runtime-error";
   references?: Reference[];
+};
+
+type ActiveReference = {
+  key: string;
+  focusKey: string;
 };
 
 const EMPTY_VISIBLE_MESSAGES: VisibleMessage[] = [];
@@ -75,6 +89,44 @@ function isReference(value: unknown): value is Reference {
 
 function getReferenceDedupeKey(reference: Reference): string {
   return JSON.stringify([
+    reference.fullPath,
+    reference.fileType,
+    reference.workbookSheet ?? null,
+    reference.page ?? null,
+    reference.section ?? null
+  ]);
+}
+
+function getReferenceFileName(fullPath: string): string {
+  return fullPath.split(/[\\/]/).filter(Boolean).at(-1) ?? fullPath;
+}
+
+function getReferenceAccessibleLabel(reference: Reference): string {
+  const labelParts = [
+    `Open reference details for ${getReferenceFileName(reference.fullPath)}`,
+    `full path ${reference.fullPath}`,
+    `file type ${reference.fileType}`
+  ];
+
+  if (reference.workbookSheet) {
+    labelParts.push(`sheet ${reference.workbookSheet}`);
+  }
+
+  if (reference.page !== undefined) {
+    labelParts.push(`page ${reference.page}`);
+  }
+
+  if (reference.section) {
+    labelParts.push(`section ${reference.section}`);
+  }
+
+  return labelParts.join(", ");
+}
+
+function getReferenceRenderKey(messageId: number, referenceIndex: number, reference: Reference): string {
+  return JSON.stringify([
+    messageId,
+    referenceIndex,
     reference.fullPath,
     reference.fileType,
     reference.workbookSheet ?? null,
@@ -226,6 +278,8 @@ function getServerSessionSnapshot(): VisibleMessage[] {
 export function ChatShell() {
   const [question, setQuestion] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [activeReference, setActiveReference] = useState<ActiveReference | null>(null);
+  const referenceButtonRefs = useRef(new Map<string, HTMLElement>());
   const messages = useSyncExternalStore(
     subscribeSessionHistory,
     getSessionSnapshot,
@@ -237,6 +291,56 @@ export function ChatShell() {
     const composer = document.getElementById("question");
     composer?.focus();
   }, []);
+
+  useEffect(() => {
+    if (!activeReference) {
+      return;
+    }
+
+    const closeActiveReference = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape") {
+        return;
+      }
+
+      event.preventDefault();
+      setActiveReference(null);
+      referenceButtonRefs.current.get(activeReference.focusKey)?.focus();
+    };
+
+    document.addEventListener("keydown", closeActiveReference);
+
+    return () => {
+      document.removeEventListener("keydown", closeActiveReference);
+    };
+  }, [activeReference]);
+
+  const setReferenceButtonRef = useCallback(
+    (focusKey: string): RefCallback<HTMLElement> =>
+      (element) => {
+        if (element) {
+          referenceButtonRefs.current.set(focusKey, element);
+        } else {
+          referenceButtonRefs.current.delete(focusKey);
+        }
+      },
+    []
+  );
+
+  function closeReferenceDetails(focusKey: string) {
+    setActiveReference(null);
+    referenceButtonRefs.current.get(focusKey)?.focus();
+  }
+
+  function openReferenceDetails(focusKey: string) {
+    setActiveReference({ key: focusKey, focusKey });
+  }
+
+  function handleReferenceKeyDown(event: KeyboardEvent<HTMLDivElement>, focusKey: string) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openReferenceDetails(focusKey);
+    }
+  }
 
   async function submitQuestion() {
     if (!canSubmit) {
@@ -375,50 +479,109 @@ export function ChatShell() {
                 <section className="reference-section" aria-label="References for this answer">
                   <h2>References</h2>
                   <div className="reference-list">
-                    {message.references.map((reference, index) => (
-                      <div
-                        className="reference-card"
-                        key={[
-                          index,
-                          reference.fullPath,
-                          reference.fileType,
-                          reference.workbookSheet,
-                          reference.page,
-                          reference.section
-                        ].join("|")}
-                      >
-                        <dl className="reference-details">
-                          <div className="reference-field reference-field-path">
-                            <dt>Full path</dt>
-                            <dd className="reference-path-value">{reference.fullPath}</dd>
+                    {message.references.map((reference, index) => {
+                      const focusKey = getReferenceRenderKey(message.id, index, reference);
+                      const detailsKey = `reference-details-${message.id}-${index}`;
+                      const referenceFileName = getReferenceFileName(reference.fullPath);
+                      const referenceAccessibleLabel = getReferenceAccessibleLabel(reference);
+                      const isActiveReference = activeReference?.key === focusKey;
+
+                      return (
+                        <div className="reference-item" key={focusKey}>
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            className="reference-card reference-card-button"
+                            aria-expanded={isActiveReference}
+                            aria-controls={detailsKey}
+                            aria-label={referenceAccessibleLabel}
+                            ref={setReferenceButtonRef(focusKey)}
+                            onClick={() => openReferenceDetails(focusKey)}
+                            onKeyDown={(event) => handleReferenceKeyDown(event, focusKey)}
+                          >
+                            <dl className="reference-details">
+                              <div className="reference-field reference-field-path">
+                                <dt>Full path</dt>
+                                <dd className="reference-path-value">{reference.fullPath}</dd>
+                              </div>
+                              <div className="reference-metadata">
+                                <div className="reference-field">
+                                  <dt>File type</dt>
+                                  <dd>{reference.fileType}</dd>
+                                </div>
+                                {reference.workbookSheet ? (
+                                  <div className="reference-field">
+                                    <dt>Sheet</dt>
+                                    <dd>{reference.workbookSheet}</dd>
+                                  </div>
+                                ) : null}
+                                {reference.page !== undefined ? (
+                                  <div className="reference-field">
+                                    <dt>Page</dt>
+                                    <dd>{reference.page}</dd>
+                                  </div>
+                                ) : null}
+                                {reference.section ? (
+                                  <div className="reference-field">
+                                    <dt>Section</dt>
+                                    <dd>{reference.section}</dd>
+                                  </div>
+                                ) : null}
+                              </div>
+                            </dl>
                           </div>
-                          <div className="reference-metadata">
-                            <div className="reference-field">
-                              <dt>File type</dt>
-                              <dd>{reference.fileType}</dd>
-                            </div>
-                          {reference.workbookSheet ? (
-                            <div className="reference-field">
-                              <dt>Sheet</dt>
-                              <dd>{reference.workbookSheet}</dd>
-                            </div>
+                          {isActiveReference ? (
+                            <section
+                              id={detailsKey}
+                              className="reference-detail-panel"
+                              role="region"
+                              aria-label={`Reference details for ${referenceFileName}`}
+                            >
+                              <div className="reference-detail-header">
+                                <h3>Reference details</h3>
+                                <button
+                                  type="button"
+                                  className="reference-detail-close"
+                                  onClick={() => closeReferenceDetails(focusKey)}
+                                >
+                                  Close
+                                </button>
+                              </div>
+                              <dl className="reference-details">
+                                <div className="reference-field reference-field-path">
+                                  <dt>Full path</dt>
+                                  <dd className="reference-path-value">{reference.fullPath}</dd>
+                                </div>
+                                <div className="reference-metadata">
+                                  <div className="reference-field">
+                                    <dt>File type</dt>
+                                    <dd>{reference.fileType}</dd>
+                                  </div>
+                                  {reference.workbookSheet ? (
+                                    <div className="reference-field">
+                                      <dt>Sheet</dt>
+                                      <dd>{reference.workbookSheet}</dd>
+                                    </div>
+                                  ) : null}
+                                  {reference.page !== undefined ? (
+                                    <div className="reference-field">
+                                      <dt>Page</dt>
+                                      <dd>{reference.page}</dd>
+                                    </div>
+                                  ) : null}
+                                  {reference.section ? (
+                                    <div className="reference-field">
+                                      <dt>Section</dt>
+                                      <dd>{reference.section}</dd>
+                                    </div>
+                                  ) : null}
+                                </div>
+                              </dl>
+                            </section>
                           ) : null}
-                          {reference.page !== undefined ? (
-                            <div className="reference-field">
-                              <dt>Page</dt>
-                              <dd>{reference.page}</dd>
-                            </div>
-                          ) : null}
-                          {reference.section ? (
-                            <div className="reference-field">
-                              <dt>Section</dt>
-                              <dd>{reference.section}</dd>
-                            </div>
-                          ) : null}
-                          </div>
-                        </dl>
-                      </div>
-                    ))}
+                        </div>
+                      );
+                    })}
                   </div>
                 </section>
               ) : null}
