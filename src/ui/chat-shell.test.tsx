@@ -1261,6 +1261,168 @@ describe("ChatShell", () => {
     await screen.findByText("I cannot confirm that from the available files.");
   });
 
+  it("renders diagnostics strip with retrieved count for a grounded answer", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          answer: "The onboarding guide is in the launch folder.",
+          references: [
+            {
+              fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/guides/onboarding.md",
+              fileType: "markdown"
+            }
+          ],
+          diagnostics: {
+            retrievedCount: 3
+          }
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Where is onboarding?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const answer = await screen.findByText("The onboarding guide is in the launch folder.");
+    const assistantArticle = answer.closest("article") as HTMLElement;
+    const diagnosticsStrip = within(assistantArticle).getByLabelText("Answer diagnostics");
+
+    expect(diagnosticsStrip).toBeTruthy();
+    expect(within(diagnosticsStrip).getByText("3 sources retrieved")).toBeTruthy();
+  });
+
+  it("does not render diagnostics strip when no diagnostics are returned", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          answer: "The onboarding guide is in the launch folder.",
+          references: [
+            {
+              fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/guides/onboarding.md",
+              fileType: "markdown"
+            }
+          ]
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Where is onboarding?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const answer = await screen.findByText("The onboarding guide is in the launch folder.");
+    const assistantArticle = answer.closest("article") as HTMLElement;
+
+    expect(within(assistantArticle).queryByLabelText("Answer diagnostics")).toBeNull();
+  });
+
+  it("renders diagnostics strip on unsupported answers when diagnostics are present", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          references: [],
+          unsupported: {
+            reason: "no_relevant_source",
+            message: "I cannot confirm that from the available files."
+          },
+          diagnostics: {
+            retrievedCount: 0
+          }
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Unsupported question with diagnostics" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const unsupportedText = await screen.findByText("I cannot confirm that from the available files.");
+    const article = unsupportedText.closest("article") as HTMLElement;
+    const diagnosticsStrip = within(article).getByLabelText("Answer diagnostics");
+
+    expect(diagnosticsStrip).toBeTruthy();
+    expect(within(diagnosticsStrip).getByText("0 sources retrieved")).toBeTruthy();
+  });
+
+  it("does not render diagnostics strip on runtime error answers", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: false,
+          references: [],
+          error: { code: "gemini_call", message: "Gemini failed." },
+          diagnostics: { retrievedCount: 2 }
+        }),
+        { status: 500 }
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Error with diagnostics in response" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const alert = await screen.findByRole("alert");
+
+    expect(within(alert as HTMLElement).queryByLabelText("Answer diagnostics")).toBeNull();
+  });
+
+  it("renders prompt-reloaded and skipped-count diagnostics pills when present", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          answer: "Answer with full diagnostics.",
+          references: [
+            {
+              fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/source.md",
+              fileType: "markdown"
+            }
+          ],
+          diagnostics: {
+            retrievedCount: 5,
+            skippedSourceCount: 2,
+            promptReloaded: true
+          }
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Full diagnostics question" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const answer = await screen.findByText("Answer with full diagnostics.");
+    const assistantArticle = answer.closest("article") as HTMLElement;
+    const diagnosticsStrip = within(assistantArticle).getByLabelText("Answer diagnostics");
+
+    expect(within(diagnosticsStrip).getByText("5 sources retrieved")).toBeTruthy();
+    expect(within(diagnosticsStrip).getByText("2 sources skipped")).toBeTruthy();
+    expect(within(diagnosticsStrip).getByText("Prompts reloaded")).toBeTruthy();
+  });
+
   it("uses a stable server snapshot for session history", () => {
     const source = readFileSync(join(process.cwd(), "src/ui/chat-shell.tsx"), "utf8");
 

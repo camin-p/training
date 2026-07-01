@@ -369,6 +369,22 @@ h2 {
   color: var(--ink-muted);
 }
 
+.answer-diagnostics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.diagnostics-pill {
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  padding: 2px 8px;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 @media (max-width: 1023px) {
   .chat-page {
     grid-template-columns: 1fr;

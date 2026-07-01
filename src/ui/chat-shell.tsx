@@ -18,15 +18,23 @@ const MAX_RECENT_MESSAGES = 20;
 const ASSISTANT_PLACEHOLDER =
   "Request received. Answer generation will use configured sources in a later story.";
 
+type MessageDiagnostics = {
+  retrievedCount?: number;
+  skippedSourceCount?: number;
+  promptReloaded?: boolean;
+};
+
 type VisibleMessage = ChatMessage & {
   id: number;
   presentation?: "runtime-error" | "unsupported";
   references?: Reference[];
+  diagnostics?: MessageDiagnostics;
 };
 
 type StoredMessage = ChatMessage & {
   presentation?: "runtime-error" | "unsupported";
   references?: Reference[];
+  diagnostics?: MessageDiagnostics;
 };
 
 type ActiveReference = {
@@ -170,6 +178,19 @@ function sanitizeStoredMessage(value: unknown): StoredMessage | null {
 
   if (Array.isArray(candidate.references) && candidate.references.every(isReference)) {
     sanitizedMessage.references = dedupeReferences(candidate.references);
+  }
+
+  if (
+    candidate.diagnostics &&
+    typeof candidate.diagnostics === "object" &&
+    !Array.isArray(candidate.diagnostics)
+  ) {
+    const d = candidate.diagnostics as Partial<MessageDiagnostics>;
+    const safeDiagnostics: MessageDiagnostics = {};
+    if (typeof d.retrievedCount === "number") safeDiagnostics.retrievedCount = d.retrievedCount;
+    if (typeof d.skippedSourceCount === "number") safeDiagnostics.skippedSourceCount = d.skippedSourceCount;
+    if (typeof d.promptReloaded === "boolean") safeDiagnostics.promptReloaded = d.promptReloaded;
+    if (Object.keys(safeDiagnostics).length > 0) sanitizedMessage.diagnostics = safeDiagnostics;
   }
 
   return sanitizedMessage;
@@ -383,11 +404,22 @@ export function ChatShell() {
       const responseReferences = hasValidReferences ? dedupeReferences(agentResponse.references) : [];
       const answerText = typeof agentResponse.answer === "string" ? agentResponse.answer.trim() : "";
 
+      const safeDiagnostics = (() => {
+        const d = agentResponse.diagnostics;
+        if (!d || typeof d !== "object" || Array.isArray(d)) return undefined;
+        const extracted: MessageDiagnostics = {};
+        if (typeof d.retrievedCount === "number") extracted.retrievedCount = d.retrievedCount;
+        if (typeof d.skippedSourceCount === "number") extracted.skippedSourceCount = d.skippedSourceCount;
+        if (typeof d.promptReloaded === "boolean") extracted.promptReloaded = d.promptReloaded;
+        return Object.keys(extracted).length > 0 ? extracted : undefined;
+      })();
+
       if (agentResponse.unsupported) {
         const assistantMessage: StoredMessage = {
           role: "assistant",
           presentation: "unsupported",
-          content: agentResponse.unsupported.message || "I cannot confirm that from the available files."
+          content: agentResponse.unsupported.message || "I cannot confirm that from the available files.",
+          diagnostics: safeDiagnostics
         };
 
         setSessionMessages([...latestMessages, assistantMessage]);
@@ -409,7 +441,8 @@ export function ChatShell() {
         const assistantMessage: StoredMessage = {
           role: "assistant",
           content: agentResponse.answer ?? ASSISTANT_PLACEHOLDER,
-          references: agentResponse.answer ? responseReferences : undefined
+          references: agentResponse.answer ? responseReferences : undefined,
+          diagnostics: safeDiagnostics
         };
 
         setSessionMessages([...latestMessages, assistantMessage]);
@@ -605,6 +638,25 @@ export function ChatShell() {
                     })}
                   </div>
                 </section>
+              ) : null}
+              {message.presentation !== "runtime-error" &&
+              message.diagnostics &&
+              Object.values(message.diagnostics).some((v) => v !== undefined) ? (
+                <div className="answer-diagnostics" aria-label="Answer diagnostics">
+                  {message.diagnostics.retrievedCount !== undefined ? (
+                    <span className="diagnostics-pill">
+                      {message.diagnostics.retrievedCount} sources retrieved
+                    </span>
+                  ) : null}
+                  {message.diagnostics.skippedSourceCount !== undefined ? (
+                    <span className="diagnostics-pill">
+                      {message.diagnostics.skippedSourceCount} sources skipped
+                    </span>
+                  ) : null}
+                  {message.diagnostics.promptReloaded ? (
+                    <span className="diagnostics-pill">Prompts reloaded</span>
+                  ) : null}
+                </div>
               ) : null}
             </article>
           ))}
