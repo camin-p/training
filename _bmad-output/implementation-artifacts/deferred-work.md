@@ -1,5 +1,10 @@
 # Deferred Work
 
+## Deferred from: code review of 3-2-load-prompt-layers-in-deterministic-order (2026-07-01)
+
+- Non-Error fallback `"prompt load failed"` loses folder name [`src/application/prompt-service.ts:21`] — Node.js fs always throws Error; unreachable path in practice
+- No symlink/path validation in prompt adapter [`src/adapters/prompts/prompt-file-adapter.ts:25-31`] — prototype; prompts dir is dev-controlled, not user input; add realpath guard when security hardening is prioritized
+
 ## Deferred from: code review of 3-1-retrieve-relevant-source-chunks-for-a-question (2026-07-01)
 
 - No runtime schema validation on `JSON.parse` cast [`src/adapters/index/json-index-reader.ts:12`] — prototype trust model; add Zod/schema validation when production hardening is prioritized

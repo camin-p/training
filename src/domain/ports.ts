@@ -41,3 +41,12 @@ export type GeminiGenerateResult =
 export type GeminiAdapter = {
   generate(prompt: string, imageParts?: GeminiImagePart[]): Promise<GeminiGenerateResult>;
 };
+
+export type PromptLoadResult = {
+  composedPrompt: string;
+  layerCount: number;
+};
+
+export type PromptLoader = {
+  load(): Promise<PromptLoadResult>;
+};
