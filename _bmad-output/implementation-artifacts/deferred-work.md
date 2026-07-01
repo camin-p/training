@@ -4,6 +4,10 @@
 
 - Binary grounded/ungrounded breaks on multi-ticket queries — system-level design decision; current system behavior is already binary via guard-rail; partial-grounding support requires multi-file changes; track for story 5.6 E2E verification
 
+## Deferred from: code review of 5-6-verify-incident-use-case-questions-end-to-end (2026-07-01)
+
+- `scripts/build-index.ts` markdown-only parser silently skips PDF/DOCX/image files if added to `knowledge-folders/default/`; current folder is markdown-only so no immediate impact; fix by importing `createSourceParser` from `src/adapters/parsers/` when multi-format support is needed
+
 ## Deferred from: code review of 5-4-add-incident-workflow-instructions (2026-07-01)
 
 - Current-time dependency — determining "SLA at risk" or "SLA breached" for open tickets requires knowing the current timestamp; this is not grounded in retrieved incident files; architecture-level fix (inject current datetime into retrieval context)

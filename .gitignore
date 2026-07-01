@@ -4,6 +4,10 @@ coverage/
 dist/
 *.tsbuildinfo
 
+# Local environment — never commit secrets
+.env.local
+.env*.local
+
 # Generated runtime state; keep directory placeholders only.
 .cache/knowledge-index/*
 !.cache/knowledge-index/.gitkeep
