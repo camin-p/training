@@ -44,3 +44,35 @@ export type ChatRequest = {
   question: string;
   recentMessages?: ChatMessage[];
 };
+
+export type KnowledgeRoot = {
+  id: string;
+  fullPath: string;
+};
+
+export type KnowledgeRootStatus =
+  | {
+      ok: true;
+      root: KnowledgeRoot;
+    }
+  | {
+      ok: false;
+      root: KnowledgeRoot;
+      error: {
+        code: Extract<ChatErrorCode, "missing_folder" | "unreadable_source">;
+        message: string;
+      };
+    };
+
+export type GuardedKnowledgePath =
+  | {
+      ok: true;
+      root: KnowledgeRoot;
+      fullPath: string;
+    }
+  | {
+      ok: false;
+      root: KnowledgeRoot;
+      rejectedPath: string;
+      reason: "outside_knowledge_root";
+    };
