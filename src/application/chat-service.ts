@@ -2,6 +2,7 @@ import type { GeminiAdapter, KnowledgeIndexReader, OperationalLogger, PromptLoad
 import type { ChatErrorCode, SourceChunk } from "@/src/domain/types";
 import { retrieveRelevantChunks } from "./retrieval-service";
 import { loadPromptLayers } from "./prompt-service";
+import { buildRepairPrompt, validateDraft } from "./validation-service";
 
 export const INSUFFICIENT_GROUNDING_MARKER = "INSUFFICIENT_GROUNDING:";
 
@@ -23,7 +24,7 @@ export type GenerateAnswerOptions = {
 export type GenerateAnswerResult =
   | { ok: true; answer: string; chunks: SourceChunk[]; promptReloaded: boolean; unsupported?: never }
   | { ok: true; unsupported: { reason: "no_relevant_source" | "insufficient_grounding"; message: string }; chunks: SourceChunk[]; answer?: never }
-  | { ok: false; code: Extract<ChatErrorCode, "gemini_config" | "gemini_call" | "prompt_load" | "index_unavailable">; message: string };
+  | { ok: false; code: Extract<ChatErrorCode, "gemini_config" | "gemini_call" | "prompt_load" | "index_unavailable" | "validation_failed">; message: string };
 
 function assembleContextWindow(question: string, chunks: SourceChunk[], composedPrompt: string): string {
   const chunkSection =
@@ -77,6 +78,32 @@ export async function generateAnswer(question: string, options: GenerateAnswerOp
       retrievedCount: retrieveResult.chunks.length
     });
     return { ok: true, unsupported: { reason: "insufficient_grounding", message }, chunks: retrieveResult.chunks };
+  }
+
+  const validationResult = validateDraft(geminiResult.text);
+  if (!validationResult.ok) {
+    const retrievedCount = retrieveResult.chunks.length;
+    const repairPrompt = buildRepairPrompt(contextWindow, validationResult.failures);
+    const repairResult = await options.gemini.generate(repairPrompt);
+
+    if (!repairResult.ok) {
+      options.logger?.warn("validation_failed", { reason: "repair_gemini_error", retrievedCount });
+      return { ok: false, code: "validation_failed", message: "Answer failed validation and the repair attempt encountered an error." };
+    }
+
+    if (repairResult.text.startsWith(INSUFFICIENT_GROUNDING_MARKER)) {
+      options.logger?.warn("validation_failed", { reason: "repair_returned_marker", retrievedCount });
+      return { ok: false, code: "validation_failed", message: "Answer failed validation and the repair returned an unsupported response." };
+    }
+
+    const repairValidation = validateDraft(repairResult.text);
+    if (!repairValidation.ok) {
+      options.logger?.warn("validation_failed", { reason: "repair_still_invalid", retrievedCount });
+      return { ok: false, code: "validation_failed", message: "Answer failed validation after the repair attempt." };
+    }
+
+    options.logger?.info("answer_generated", { retrievedCount, repaired: true });
+    return { ok: true, answer: repairResult.text, chunks: retrieveResult.chunks, promptReloaded: promptResult.reloaded };
   }
 
   options.logger?.info("answer_generated", {

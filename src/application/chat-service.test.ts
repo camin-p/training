@@ -12,6 +12,11 @@ import type {
 import type { SourceChunk } from "@/src/domain/types";
 import path from "path";
 
+function sequenceAdapter(responses: GeminiGenerateResult[]): GeminiAdapter {
+  let i = 0;
+  return { generate: async (): Promise<GeminiGenerateResult> => responses[i++] };
+}
+
 const root = { id: "default", fullPath: "/knowledge-folders/default" };
 
 function readerFor(chunks: SourceChunk[]): KnowledgeIndexReader {
@@ -339,6 +344,201 @@ describe("chat-service", () => {
       );
       expect(failLog).toBeDefined();
       expect(failLog?.metadata).toMatchObject({ code: "gemini_config" });
+    });
+
+    // Validation + repair path tests (story 3.5)
+
+    it("returns ok: true with repaired answer when first Gemini returns inline refusal and repair succeeds", async () => {
+      const chunks = [makeChunk("a", "SLA policy and incident details")];
+      const result = await generateAnswer("SLA policy question", {
+        reader: readerFor(chunks),
+        loader: loaderFor("system prompt"),
+        gemini: sequenceAdapter([
+          { ok: true, text: "I cannot answer this question." },
+          { ok: true, text: "The SLA is 4 hours for P1." }
+        ])
+      });
+
+      expect(result).toMatchObject({ ok: true, answer: "The SLA is 4 hours for P1." });
+    });
+
+    it("returns ok: true with repaired answer when first Gemini returns empty string and repair succeeds", async () => {
+      const chunks = [makeChunk("a", "SLA policy and incident details")];
+      const result = await generateAnswer("SLA policy question", {
+        reader: readerFor(chunks),
+        loader: loaderFor("system prompt"),
+        gemini: sequenceAdapter([
+          { ok: true, text: "" },
+          { ok: true, text: "The SLA is 4 hours for P1." }
+        ])
+      });
+
+      expect(result).toMatchObject({ ok: true, answer: "The SLA is 4 hours for P1." });
+    });
+
+    it("returns validation_failed when first Gemini returns inline refusal and repair Gemini fails", async () => {
+      const chunks = [makeChunk("a", "SLA policy and incident details")];
+      const result = await generateAnswer("SLA policy question", {
+        reader: readerFor(chunks),
+        loader: loaderFor("system prompt"),
+        gemini: sequenceAdapter([
+          { ok: true, text: "I cannot answer this question." },
+          { ok: false, code: "gemini_call", message: "quota exceeded" }
+        ])
+      });
+
+      expect(result).toEqual({ ok: false, code: "validation_failed", message: expect.stringContaining("repair attempt encountered an error") });
+    });
+
+    it("returns validation_failed when repair Gemini returns INSUFFICIENT_GROUNDING marker", async () => {
+      const chunks = [makeChunk("a", "SLA policy and incident details")];
+      const result = await generateAnswer("SLA policy question", {
+        reader: readerFor(chunks),
+        loader: loaderFor("system prompt"),
+        gemini: sequenceAdapter([
+          { ok: true, text: "I cannot answer this question." },
+          { ok: true, text: `${INSUFFICIENT_GROUNDING_MARKER} Cannot confirm from sources.` }
+        ])
+      });
+
+      expect(result).toEqual({ ok: false, code: "validation_failed", message: expect.stringContaining("repair returned an unsupported response") });
+    });
+
+    it("returns validation_failed when repair Gemini also returns inline refusal (repair still invalid)", async () => {
+      const chunks = [makeChunk("a", "SLA policy and incident details")];
+      const result = await generateAnswer("SLA policy question", {
+        reader: readerFor(chunks),
+        loader: loaderFor("system prompt"),
+        gemini: sequenceAdapter([
+          { ok: true, text: "I cannot answer this question." },
+          { ok: true, text: "I am unable to provide an answer." }
+        ])
+      });
+
+      expect(result).toEqual({ ok: false, code: "validation_failed", message: expect.stringContaining("failed validation after the repair attempt") });
+    });
+
+    it("makes exactly one repair call when first validation fails and repair succeeds", async () => {
+      let callCount = 0;
+      const countingGemini: GeminiAdapter = {
+        generate: async (): Promise<GeminiGenerateResult> => {
+          callCount++;
+          if (callCount === 1) return { ok: true, text: "I cannot answer this question." };
+          return { ok: true, text: "The SLA is 4 hours for P1." };
+        }
+      };
+
+      const chunks = [makeChunk("a", "SLA policy and incident details")];
+      await generateAnswer("SLA policy question", {
+        reader: readerFor(chunks),
+        loader: loaderFor("system prompt"),
+        gemini: countingGemini
+      });
+
+      expect(callCount).toBe(2);
+    });
+
+    it("makes exactly one repair call even when repair also fails validation", async () => {
+      let callCount = 0;
+      const countingGemini: GeminiAdapter = {
+        generate: async (): Promise<GeminiGenerateResult> => {
+          callCount++;
+          return { ok: true, text: "I cannot answer this question." };
+        }
+      };
+
+      const chunks = [makeChunk("a", "SLA policy and incident details")];
+      await generateAnswer("SLA policy question", {
+        reader: readerFor(chunks),
+        loader: loaderFor("system prompt"),
+        gemini: countingGemini
+      });
+
+      expect(callCount).toBe(2);
+    });
+
+    it("logs validation_failed with reason repair_gemini_error when repair Gemini call fails", async () => {
+      const logs: unknown[] = [];
+      const chunks = [makeChunk("a", "SLA policy and incident details")];
+
+      await generateAnswer("SLA policy question", {
+        reader: readerFor(chunks),
+        loader: loaderFor("system prompt"),
+        gemini: sequenceAdapter([
+          { ok: true, text: "I cannot answer this question." },
+          { ok: false, code: "gemini_call", message: "quota exceeded" }
+        ]),
+        logger: loggerFor(logs)
+      });
+
+      const failLog = (logs as Array<{ event: string; metadata: Record<string, unknown> }>).find(
+        (l) => l.event === "validation_failed"
+      );
+      expect(failLog).toBeDefined();
+      expect(failLog?.metadata).toMatchObject({ reason: "repair_gemini_error", retrievedCount: 1 });
+    });
+
+    it("logs validation_failed with reason repair_returned_marker when repair returns INSUFFICIENT_GROUNDING", async () => {
+      const logs: unknown[] = [];
+      const chunks = [makeChunk("a", "SLA policy and incident details")];
+
+      await generateAnswer("SLA policy question", {
+        reader: readerFor(chunks),
+        loader: loaderFor("system prompt"),
+        gemini: sequenceAdapter([
+          { ok: true, text: "I cannot answer this question." },
+          { ok: true, text: `${INSUFFICIENT_GROUNDING_MARKER} Cannot confirm from sources.` }
+        ]),
+        logger: loggerFor(logs)
+      });
+
+      const failLog = (logs as Array<{ event: string; metadata: Record<string, unknown> }>).find(
+        (l) => l.event === "validation_failed"
+      );
+      expect(failLog).toBeDefined();
+      expect(failLog?.metadata).toMatchObject({ reason: "repair_returned_marker", retrievedCount: 1 });
+    });
+
+    it("logs validation_failed with reason and retrievedCount when repair fails validation", async () => {
+      const logs: unknown[] = [];
+      const chunks = [makeChunk("a", "SLA policy and incident details")];
+
+      await generateAnswer("SLA policy question", {
+        reader: readerFor(chunks),
+        loader: loaderFor("system prompt"),
+        gemini: sequenceAdapter([
+          { ok: true, text: "I cannot answer this question." },
+          { ok: true, text: "I am unable to provide an answer." }
+        ]),
+        logger: loggerFor(logs)
+      });
+
+      const failLog = (logs as Array<{ event: string; metadata: Record<string, unknown> }>).find(
+        (l) => l.event === "validation_failed"
+      );
+      expect(failLog).toBeDefined();
+      expect(failLog?.metadata).toMatchObject({ reason: "repair_still_invalid", retrievedCount: 1 });
+    });
+
+    it("logs answer_generated with repaired: true when repair succeeds", async () => {
+      const logs: unknown[] = [];
+      const chunks = [makeChunk("a", "SLA policy and incident details")];
+
+      await generateAnswer("SLA policy question", {
+        reader: readerFor(chunks),
+        loader: loaderFor("system prompt"),
+        gemini: sequenceAdapter([
+          { ok: true, text: "I cannot answer this question." },
+          { ok: true, text: "The SLA is 4 hours for P1." }
+        ]),
+        logger: loggerFor(logs)
+      });
+
+      const generatedLog = (logs as Array<{ event: string; metadata: Record<string, unknown> }>).find(
+        (l) => l.event === "answer_generated"
+      );
+      expect(generatedLog).toBeDefined();
+      expect(generatedLog?.metadata).toMatchObject({ retrievedCount: 1, repaired: true });
     });
   });
 });

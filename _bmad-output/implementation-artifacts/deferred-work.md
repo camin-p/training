@@ -1,5 +1,11 @@
 # Deferred Work
 
+## Deferred from: code review of 3-5-validate-answers-and-attempt-one-repair (2026-07-01)
+
+- Redundant `.toLowerCase()` on constant REFUSAL_PREFIXES — trivial optimization, no behavior impact [`src/application/validation-service.ts:13`]
+- Repair response marker check does not trim leading whitespace — Gemini unlikely to produce leading whitespace before marker [`src/application/chat-service.ts:94`]
+- Repair prompt failure messages are generic — does not include the actual invalid Gemini text, reducing repair specificity [`src/application/chat-service.ts:86`]
+
 ## Deferred from: code review of 3-3-generate-grounded-answers-with-gemini-server-side (2026-07-01)
 
 - Prompt injection via chunk text in context window [`src/application/chat-service.ts:20`] — internal files only; prototype scope; sanitize when user-contributed content enters knowledge base
