@@ -3,6 +3,14 @@ import type { ChatErrorCode, SourceChunk } from "@/src/domain/types";
 import { retrieveRelevantChunks } from "./retrieval-service";
 import { loadPromptLayers } from "./prompt-service";
 
+export const INSUFFICIENT_GROUNDING_MARKER = "INSUFFICIENT_GROUNDING:";
+
+const NO_RELEVANT_SOURCE_MESSAGE =
+  "No relevant information was found in the knowledge folder. Try rephrasing your question or adding the relevant source file.";
+
+const INSUFFICIENT_GROUNDING_MESSAGE =
+  "The available sources do not contain enough information to answer this question confidently.";
+
 export type GenerateAnswerOptions = {
   reader: KnowledgeIndexReader;
   loader: PromptLoader;
@@ -13,7 +21,8 @@ export type GenerateAnswerOptions = {
 };
 
 export type GenerateAnswerResult =
-  | { ok: true; answer: string; chunks: SourceChunk[]; promptReloaded: boolean }
+  | { ok: true; answer: string; chunks: SourceChunk[]; promptReloaded: boolean; unsupported?: never }
+  | { ok: true; unsupported: { reason: "no_relevant_source" | "insufficient_grounding"; message: string }; chunks: SourceChunk[]; answer?: never }
   | { ok: false; code: Extract<ChatErrorCode, "gemini_config" | "gemini_call" | "prompt_load" | "index_unavailable">; message: string };
 
 function assembleContextWindow(question: string, chunks: SourceChunk[], composedPrompt: string): string {
@@ -35,6 +44,11 @@ export async function generateAnswer(question: string, options: GenerateAnswerOp
     return retrieveResult;
   }
 
+  if (retrieveResult.chunks.length === 0) {
+    options.logger?.warn("unsupported_answer", { reason: "no_relevant_source", retrievedCount: retrieveResult.chunks.length });
+    return { ok: true, unsupported: { reason: "no_relevant_source", message: NO_RELEVANT_SOURCE_MESSAGE }, chunks: [] };
+  }
+
   const promptResult = await loadPromptLayers({
     loader: options.loader,
     logger: options.logger,
@@ -53,6 +67,16 @@ export async function generateAnswer(question: string, options: GenerateAnswerOp
       retrievedCount: retrieveResult.chunks.length
     });
     return geminiResult;
+  }
+
+  if (geminiResult.text.startsWith(INSUFFICIENT_GROUNDING_MARKER)) {
+    const extracted = geminiResult.text.slice(INSUFFICIENT_GROUNDING_MARKER.length).trim();
+    const message = extracted.length > 0 ? extracted : INSUFFICIENT_GROUNDING_MESSAGE;
+    options.logger?.warn("unsupported_answer", {
+      reason: "insufficient_grounding",
+      retrievedCount: retrieveResult.chunks.length
+    });
+    return { ok: true, unsupported: { reason: "insufficient_grounding", message }, chunks: retrieveResult.chunks };
   }
 
   options.logger?.info("answer_generated", {

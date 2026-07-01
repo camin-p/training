@@ -1,5 +1,5 @@
 # generated: 2026-06-30T20:17:31+07:00
-# last_updated: 2026-07-01T17:30:00+07:00
+# last_updated: 2026-07-01T18:30:00+07:00
 # project: ford-training
 # project_key: NOKEY
 # tracking_system: file-system
@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-06-30T20:17:31+07:00
-last_updated: 2026-07-01T18:00:00+07:00
+last_updated: 2026-07-01T18:30:00+07:00
 project: ford-training
 project_key: NOKEY
 tracking_system: file-system
@@ -69,7 +69,7 @@ development_status:
   3-1-retrieve-relevant-source-chunks-for-a-question: done
   3-2-load-prompt-layers-in-deterministic-order: done
   3-3-generate-grounded-answers-with-gemini-server-side: done
-  3-4-return-safe-unsupported-answers: backlog
+  3-4-return-safe-unsupported-answers: done
   3-5-validate-answers-and-attempt-one-repair: backlog
   3-6-return-the-structured-chat-api-envelope: backlog
   epic-3-retrospective: optional

@@ -3,6 +3,11 @@
 ## Deferred from: code review of 3-3-generate-grounded-answers-with-gemini-server-side (2026-07-01)
 
 - Prompt injection via chunk text in context window [`src/application/chat-service.ts:20`] — internal files only; prototype scope; sanitize when user-contributed content enters knowledge base
+
+## Deferred from: code review of 3-4-return-safe-unsupported-answers (2026-07-01)
+
+- Untrusted LLM output in `insufficient_grounding` message — no sanitization/length cap [`src/application/chat-service.ts:72`] — sanitization belongs at API/UI layer (story 3.6), not service layer
+- Empty string Gemini response unhandled — returns blank answer [`src/application/chat-service.ts:72`] — pre-existing pattern; Gemini SDK returns `ok: false` for safety-blocked responses; handle when pattern confirmed in prod
 - Empty Gemini response treated as success [`src/application/chat-service.ts:48`] — story 3.5 (AnswerValidator) handles answer quality validation
 - `promptLayerCount` missing from success log [`src/application/chat-service.ts:52`] — explicitly deferred in dev notes; `LoadPromptsResult` doesn't expose layerCount
 - `geminiResult` error object forwarded without credential check — adapter responsibility; current `gemini-adapter.ts` implementation is safe; revisit if adapter is swapped

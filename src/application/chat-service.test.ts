@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateAnswer } from "./chat-service";
+import { generateAnswer, INSUFFICIENT_GROUNDING_MARKER } from "./chat-service";
 import type {
   GeminiAdapter,
   GeminiGenerateResult,
@@ -106,17 +106,129 @@ describe("chat-service", () => {
       expect(result).toMatchObject({ ok: true, promptReloaded: false });
     });
 
-    it("returns ok: true with empty chunks when no relevant source found", async () => {
+    it("returns unsupported no_relevant_source when retrieval finds no matching chunks", async () => {
       const result = await generateAnswer("unrelated question xyz", {
         reader: readerFor([makeChunk("a", "Ford incident")]),
         loader: loaderFor("system prompt"),
         gemini: adapterFor("I cannot answer this.")
       });
 
-      expect(result).toMatchObject({ ok: true, answer: "I cannot answer this." });
-      if (result.ok) {
+      expect(result).toMatchObject({ ok: true, unsupported: { reason: "no_relevant_source" } });
+      if (result.ok && "unsupported" in result) {
         expect(result.chunks).toEqual([]);
       }
+    });
+
+    it("does not call Gemini when chunks are empty (no_relevant_source)", async () => {
+      const result = await generateAnswer("unrelated question xyz", {
+        reader: readerFor([makeChunk("a", "Ford incident")]),
+        loader: loaderFor("system prompt"),
+        gemini: failingAdapter("gemini_call", "should not be called")
+      });
+
+      expect(result).toMatchObject({ ok: true, unsupported: { reason: "no_relevant_source" } });
+    });
+
+    it("returns unsupported insufficient_grounding when Gemini text starts with marker", async () => {
+      const chunks = [makeChunk("a", "SLA policy and incident details")];
+      const result = await generateAnswer("SLA policy question", {
+        reader: readerFor(chunks),
+        loader: loaderFor("system prompt"),
+        gemini: adapterFor(`${INSUFFICIENT_GROUNDING_MARKER} The documents do not mention SLA details.`)
+      });
+
+      expect(result).toMatchObject({
+        ok: true,
+        unsupported: {
+          reason: "insufficient_grounding",
+          message: "The documents do not mention SLA details."
+        }
+      });
+    });
+
+    it("includes retrieved chunks in insufficient_grounding result", async () => {
+      const chunks = [makeChunk("a", "SLA policy and incident details")];
+      const result = await generateAnswer("SLA policy question", {
+        reader: readerFor(chunks),
+        loader: loaderFor("system prompt"),
+        gemini: adapterFor(`${INSUFFICIENT_GROUNDING_MARKER} Cannot answer.`)
+      });
+
+      if (result.ok && "unsupported" in result) {
+        expect(result.chunks).toEqual(chunks);
+      }
+    });
+
+    it("falls back to default message when text after marker is empty", async () => {
+      const chunks = [makeChunk("a", "SLA policy and incident details")];
+      const result = await generateAnswer("SLA policy question", {
+        reader: readerFor(chunks),
+        loader: loaderFor("system prompt"),
+        gemini: adapterFor(INSUFFICIENT_GROUNDING_MARKER)
+      });
+
+      expect(result).toMatchObject({
+        ok: true,
+        unsupported: { reason: "insufficient_grounding" }
+      });
+      if (result.ok && "unsupported" in result) {
+        expect(result.unsupported.message.length).toBeGreaterThan(0);
+      }
+    });
+
+    it("logs unsupported_answer with reason and retrievedCount for no_relevant_source", async () => {
+      const logs: unknown[] = [];
+      await generateAnswer("unrelated question xyz", {
+        reader: readerFor([makeChunk("a", "Ford incident")]),
+        loader: loaderFor("system prompt"),
+        gemini: adapterFor("answer"),
+        logger: loggerFor(logs)
+      });
+
+      const unsupportedLog = (logs as Array<{ event: string; metadata: Record<string, unknown> }>).find(
+        (l) => l.event === "unsupported_answer"
+      );
+      expect(unsupportedLog).toBeDefined();
+      expect(unsupportedLog?.metadata).toMatchObject({ reason: "no_relevant_source", retrievedCount: 0 });
+      expect(JSON.stringify(unsupportedLog?.metadata)).not.toContain("unrelated question");
+    });
+
+    it("does not call prompt loader when chunks are empty (no_relevant_source)", async () => {
+      const result = await generateAnswer("unrelated question xyz", {
+        reader: readerFor([makeChunk("a", "Ford incident")]),
+        loader: failingLoader("should not be called"),
+        gemini: adapterFor("answer")
+      });
+
+      expect(result).toMatchObject({ ok: true, unsupported: { reason: "no_relevant_source" } });
+    });
+
+    it("passes through as normal answer when marker is present but not at start", async () => {
+      const chunks = [makeChunk("a", "SLA policy and incident details")];
+      const result = await generateAnswer("SLA policy question", {
+        reader: readerFor(chunks),
+        loader: loaderFor("system prompt"),
+        gemini: adapterFor(`Some preamble. ${INSUFFICIENT_GROUNDING_MARKER} not enough info`)
+      });
+
+      expect(result).toMatchObject({ ok: true, answer: `Some preamble. ${INSUFFICIENT_GROUNDING_MARKER} not enough info` });
+    });
+
+    it("logs unsupported_answer with reason and retrievedCount for insufficient_grounding", async () => {
+      const logs: unknown[] = [];
+      const chunks = [makeChunk("a", "SLA policy and incident details")];
+      await generateAnswer("SLA policy question", {
+        reader: readerFor(chunks),
+        loader: loaderFor("system prompt"),
+        gemini: adapterFor(`${INSUFFICIENT_GROUNDING_MARKER} Cannot answer.`),
+        logger: loggerFor(logs)
+      });
+
+      const unsupportedLog = (logs as Array<{ event: string; metadata: Record<string, unknown> }>).find(
+        (l) => l.event === "unsupported_answer"
+      );
+      expect(unsupportedLog).toBeDefined();
+      expect(unsupportedLog?.metadata).toMatchObject({ reason: "insufficient_grounding", retrievedCount: 1 });
     });
 
     it("propagates index_unavailable error from retrieval", async () => {
@@ -131,7 +243,7 @@ describe("chat-service", () => {
 
     it("propagates prompt_load error when loader throws", async () => {
       const result = await generateAnswer("question", {
-        reader: readerFor([makeChunk("a", "text")]),
+        reader: readerFor([makeChunk("a", "question related content")]),
         loader: failingLoader("Cannot read prompt folder: guard-rail"),
         gemini: adapterFor("answer")
       });
@@ -141,7 +253,7 @@ describe("chat-service", () => {
 
     it("propagates gemini_config error from Gemini adapter", async () => {
       const result = await generateAnswer("question", {
-        reader: readerFor([makeChunk("a", "text")]),
+        reader: readerFor([makeChunk("a", "question related content")]),
         loader: loaderFor("prompt"),
         gemini: failingAdapter("gemini_config", "GEMINI_API_KEY is not set")
       });
@@ -151,7 +263,7 @@ describe("chat-service", () => {
 
     it("propagates gemini_call error from Gemini adapter", async () => {
       const result = await generateAnswer("question", {
-        reader: readerFor([makeChunk("a", "text")]),
+        reader: readerFor([makeChunk("a", "question related content")]),
         loader: loaderFor("prompt"),
         gemini: failingAdapter("gemini_call", "quota exceeded")
       });
@@ -183,7 +295,7 @@ describe("chat-service", () => {
       const logs: unknown[] = [];
 
       await generateAnswer("question", {
-        reader: readerFor([makeChunk("a", "text")]),
+        reader: readerFor([makeChunk("a", "question related content")]),
         loader: loaderFor("prompt"),
         gemini: failingAdapter("gemini_call", "error"),
         logger: loggerFor(logs)
@@ -216,7 +328,7 @@ describe("chat-service", () => {
       const logs: unknown[] = [];
 
       await generateAnswer("question", {
-        reader: readerFor([makeChunk("a", "text")]),
+        reader: readerFor([makeChunk("a", "question related content")]),
         loader: loaderFor("prompt"),
         gemini: failingAdapter("gemini_config", "GEMINI_API_KEY is not set"),
         logger: loggerFor(logs)
