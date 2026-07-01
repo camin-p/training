@@ -304,11 +304,85 @@ describe("ChatShell", () => {
     expect(assistantArticle).toBeTruthy();
     expect(within(assistantArticle as HTMLElement).getByRole("heading", { name: "References" })).toBeTruthy();
     expect(within(assistantArticle as HTMLElement).getByText(/guides\/onboarding\.md/)).toBeTruthy();
-    expect(within(assistantArticle as HTMLElement).getByText("Type: markdown")).toBeTruthy();
-    expect(within(assistantArticle as HTMLElement).getByText("Section: Launch checklist")).toBeTruthy();
-    expect(within(assistantArticle as HTMLElement).getByText("Sheet: Readiness")).toBeTruthy();
-    expect(within(assistantArticle as HTMLElement).getByText("Page: 2")).toBeTruthy();
+    expect(within(assistantArticle as HTMLElement).getAllByText("File type")).toHaveLength(2);
+    expect(within(assistantArticle as HTMLElement).getByText("markdown")).toBeTruthy();
+    expect(within(assistantArticle as HTMLElement).getByText("Section")).toBeTruthy();
+    expect(within(assistantArticle as HTMLElement).getByText("Launch checklist")).toBeTruthy();
+    expect(within(assistantArticle as HTMLElement).getByText("Sheet")).toBeTruthy();
+    expect(within(assistantArticle as HTMLElement).getByText("Readiness")).toBeTruthy();
+    expect(within(assistantArticle as HTMLElement).getByText("Page")).toBeTruthy();
+    expect(within(assistantArticle as HTMLElement).getByText("2")).toBeTruthy();
     expect(within(assistantArticle as HTMLElement).queryByRole("button", { name: /references/i })).toBeNull();
+  });
+
+  it("renders each reference card with explicit full path and file type labels", async () => {
+    const longPath =
+      "C:/Users/camin/workspace/ford-training/knowledge-folders/default/training/materials/2026/deeply/nested/source-with-a-very-long-name-for-wrapping-verification.md";
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          answer: "The training material is source-backed.",
+          references: [
+            {
+              fullPath: longPath,
+              fileType: "markdown"
+            }
+          ]
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Where is the training material?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const answer = await screen.findByText("The training material is source-backed.");
+    const assistantArticle = answer.closest("article") as HTMLElement;
+    const referenceCard = within(assistantArticle).getByText(longPath).closest(".reference-card");
+
+    expect(referenceCard).toBeTruthy();
+    expect(within(referenceCard as HTMLElement).getByText("Full path")).toBeTruthy();
+    expect(within(referenceCard as HTMLElement).getByText(longPath)).toBeTruthy();
+    expect(within(referenceCard as HTMLElement).getByText("File type")).toBeTruthy();
+    expect(within(referenceCard as HTMLElement).getByText("markdown")).toBeTruthy();
+  });
+
+  it("does not imply optional locator metadata when a reference omits it", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          answer: "A source-backed answer without locators.",
+          references: [
+            {
+              fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/source.md",
+              fileType: "markdown"
+            }
+          ]
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Which source supports this?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const answer = await screen.findByText("A source-backed answer without locators.");
+    const assistantArticle = answer.closest("article") as HTMLElement;
+
+    expect(within(assistantArticle).getByText("File type")).toBeTruthy();
+    expect(within(assistantArticle).queryByText("Sheet")).toBeNull();
+    expect(within(assistantArticle).queryByText("Page")).toBeNull();
+    expect(within(assistantArticle).queryByText("Section")).toBeNull();
   });
 
   it("preserves prior answer references when submitting the next question", async () => {
@@ -645,6 +719,10 @@ describe("ChatShell", () => {
     expect(css).toMatch(/\.composer button\s*{[\s\S]*min-height:\s*44px/);
     expect(css).toMatch(/\.(assistant-card|message-card)[\s\S]*min-height:\s*44px/);
     expect(css).toContain("overflow-wrap: anywhere");
+    expect(css).toMatch(/\.reference-card\s*{[\s\S]*min-width:\s*0/);
+    expect(css).toMatch(/\.reference-path-value\s*{[\s\S]*overflow-wrap:\s*anywhere/);
+    expect(css).toMatch(/\.reference-path-value\s*{[\s\S]*word-break:\s*break-word/);
+    expect(css).toMatch(/\.reference-path-value\s*{[\s\S]*user-select:\s*text/);
   });
 
   it("uses a stable server snapshot for session history", () => {

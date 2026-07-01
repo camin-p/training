@@ -152,19 +152,45 @@ h2 {
 }
 
 .reference-card {
+  display: grid;
   min-width: 0;
+  max-width: 100%;
   border: 1px solid var(--border-subtle);
   border-radius: 6px;
   padding: 10px;
   background: var(--surface-muted);
+  overflow-wrap: anywhere;
 }
 
-.reference-path {
-  margin-bottom: 8px;
+.reference-details {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+
+.reference-field {
+  min-width: 0;
+}
+
+.reference-field dt {
+  margin-bottom: 2px;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.reference-field dd {
+  margin: 0;
+}
+
+.reference-path-value {
   font-family: "Cascadia Mono", Consolas, ui-monospace, monospace;
   font-size: 12px;
   line-height: 1.45;
   overflow-wrap: anywhere;
+  word-break: break-word;
   user-select: text;
 }
 
@@ -172,10 +198,11 @@ h2 {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 
-.reference-metadata p {
-  margin: 0;
+.reference-metadata .reference-field {
+  min-width: 0;
   border: 1px solid var(--border-subtle);
   border-radius: 4px;
   padding: 2px 6px;
@@ -183,6 +210,20 @@ h2 {
   color: var(--ink-secondary);
   font-size: 12px;
   line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.reference-metadata .reference-field dt,
+.reference-metadata .reference-field dd {
+  display: inline;
+}
+
+.reference-metadata .reference-field dt::after {
+  content: ": ";
+}
+
+.reference-metadata .reference-field dd {
+  color: var(--ink-primary);
 }
 
 .message-author {

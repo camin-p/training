@@ -358,19 +358,36 @@ export function ChatShell() {
                           reference.section
                         ].join("|")}
                       >
-                        <p className="reference-path">{reference.fullPath}</p>
-                        <div className="reference-metadata">
-                          <p>Type: {reference.fileType}</p>
+                        <dl className="reference-details">
+                          <div className="reference-field reference-field-path">
+                            <dt>Full path</dt>
+                            <dd className="reference-path-value">{reference.fullPath}</dd>
+                          </div>
+                          <div className="reference-metadata">
+                            <div className="reference-field">
+                              <dt>File type</dt>
+                              <dd>{reference.fileType}</dd>
+                            </div>
                           {reference.workbookSheet ? (
-                            <p>Sheet: {reference.workbookSheet}</p>
+                            <div className="reference-field">
+                              <dt>Sheet</dt>
+                              <dd>{reference.workbookSheet}</dd>
+                            </div>
                           ) : null}
                           {reference.page !== undefined ? (
-                            <p>Page: {reference.page}</p>
+                            <div className="reference-field">
+                              <dt>Page</dt>
+                              <dd>{reference.page}</dd>
+                            </div>
                           ) : null}
                           {reference.section ? (
-                            <p>Section: {reference.section}</p>
+                            <div className="reference-field">
+                              <dt>Section</dt>
+                              <dd>{reference.section}</dd>
+                            </div>
                           ) : null}
-                        </div>
+                          </div>
+                        </dl>
                       </div>
                     ))}
                   </div>
