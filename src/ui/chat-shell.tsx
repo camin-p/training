@@ -63,11 +63,40 @@ function isReference(value: unknown): value is Reference {
 
   return (
     typeof candidate.fullPath === "string" &&
+    candidate.fullPath.trim().length > 0 &&
     validFileTypes.includes(candidate.fileType as Reference["fileType"]) &&
-    (candidate.workbookSheet === undefined || typeof candidate.workbookSheet === "string") &&
+    (candidate.workbookSheet === undefined ||
+      (typeof candidate.workbookSheet === "string" && candidate.workbookSheet.trim().length > 0)) &&
     (candidate.page === undefined || typeof candidate.page === "number") &&
-    (candidate.section === undefined || typeof candidate.section === "string")
+    (candidate.section === undefined ||
+      (typeof candidate.section === "string" && candidate.section.trim().length > 0))
   );
+}
+
+function getReferenceDedupeKey(reference: Reference): string {
+  return JSON.stringify([
+    reference.fullPath,
+    reference.fileType,
+    reference.workbookSheet ?? null,
+    reference.page ?? null,
+    reference.section ?? null
+  ]);
+}
+
+function dedupeReferences(references: Reference[]): Reference[] {
+  const seenReferences = new Set<string>();
+  const uniqueReferences: Reference[] = [];
+
+  for (const reference of references) {
+    const dedupeKey = getReferenceDedupeKey(reference);
+
+    if (!seenReferences.has(dedupeKey)) {
+      seenReferences.add(dedupeKey);
+      uniqueReferences.push(reference);
+    }
+  }
+
+  return uniqueReferences;
 }
 
 function sanitizeStoredMessage(value: unknown): StoredMessage | null {
@@ -86,7 +115,7 @@ function sanitizeStoredMessage(value: unknown): StoredMessage | null {
   }
 
   if (Array.isArray(candidate.references) && candidate.references.every(isReference)) {
-    sanitizedMessage.references = candidate.references;
+    sanitizedMessage.references = dedupeReferences(candidate.references);
   }
 
   return sanitizedMessage;
@@ -245,7 +274,7 @@ export function ChatShell() {
       const latestMessages = readStoredMessages();
       const hasValidReferences =
         Array.isArray(agentResponse.references) && agentResponse.references.every(isReference);
-      const responseReferences = hasValidReferences ? agentResponse.references : [];
+      const responseReferences = hasValidReferences ? dedupeReferences(agentResponse.references) : [];
       const answerText = typeof agentResponse.answer === "string" ? agentResponse.answer.trim() : "";
 
       if (agentResponse.ok) {

@@ -352,6 +352,172 @@ describe("ChatShell", () => {
     expect(within(referenceCard as HTMLElement).getByText("markdown")).toBeTruthy();
   });
 
+  it("renders multiple distinct references as multiple cards", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          answer: "The answer uses multiple sources.",
+          references: [
+            {
+              fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/alpha.md",
+              fileType: "markdown"
+            },
+            {
+              fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/beta.pdf",
+              fileType: "pdf",
+              page: 3
+            }
+          ]
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Which sources support this?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const answer = await screen.findByText("The answer uses multiple sources.");
+    const assistantArticle = answer.closest("article") as HTMLElement;
+
+    expect(assistantArticle.querySelectorAll(".reference-card")).toHaveLength(2);
+    expect(within(assistantArticle).getByText(/alpha\.md/)).toBeTruthy();
+    expect(within(assistantArticle).getByText(/beta\.pdf/)).toBeTruthy();
+  });
+
+  it("deduplicates exact duplicate references before display", async () => {
+    const duplicateReference = {
+      fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/duplicate.md",
+      fileType: "markdown",
+      section: "Policy"
+    };
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          answer: "The duplicate source should appear once.",
+          references: [duplicateReference, duplicateReference]
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Return duplicate references" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const answer = await screen.findByText("The duplicate source should appear once.");
+    const assistantArticle = answer.closest("article") as HTMLElement;
+
+    expect(assistantArticle.querySelectorAll(".reference-card")).toHaveLength(1);
+    expect(within(assistantArticle).getAllByText(/duplicate\.md/)).toHaveLength(1);
+    expect(within(assistantArticle).getAllByText("Policy")).toHaveLength(1);
+  });
+
+  it("keeps same-path references distinct when locator metadata differs", async () => {
+    const sharedPath =
+      "C:/Users/camin/workspace/ford-training/knowledge-folders/default/manual.pdf";
+    const sharedWorkbookPath =
+      "C:/Users/camin/workspace/ford-training/knowledge-folders/default/readiness.xlsx";
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          answer: "The same file has distinct cited locations.",
+          references: [
+            {
+              fullPath: sharedPath,
+              fileType: "pdf",
+              page: 1
+            },
+            {
+              fullPath: sharedPath,
+              fileType: "pdf",
+              page: 2
+            },
+            {
+              fullPath: sharedPath,
+              fileType: "pdf",
+              section: "Troubleshooting"
+            },
+            {
+              fullPath: sharedWorkbookPath,
+              fileType: "excel",
+              workbookSheet: "Launch"
+            },
+            {
+              fullPath: sharedWorkbookPath,
+              fileType: "excel",
+              workbookSheet: "Readiness"
+            }
+          ]
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Return distinct locators" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const answer = await screen.findByText("The same file has distinct cited locations.");
+    const assistantArticle = answer.closest("article") as HTMLElement;
+
+    expect(assistantArticle.querySelectorAll(".reference-card")).toHaveLength(5);
+    expect(within(assistantArticle).getAllByText(sharedPath)).toHaveLength(3);
+    expect(within(assistantArticle).getAllByText(sharedWorkbookPath)).toHaveLength(2);
+    expect(within(assistantArticle).getByText("1")).toBeTruthy();
+    expect(within(assistantArticle).getByText("2")).toBeTruthy();
+    expect(within(assistantArticle).getByText("Troubleshooting")).toBeTruthy();
+    expect(within(assistantArticle).getByText("Launch")).toBeTruthy();
+    expect(within(assistantArticle).getByText("Readiness")).toBeTruthy();
+  });
+
+  it("does not imply sources that are absent from the response references", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          answer: "The answer mentions absent-source.md but cites only one returned source.",
+          references: [
+            {
+              fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/returned-source.md",
+              fileType: "markdown"
+            }
+          ]
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Do not invent sources" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const answer = await screen.findByText(
+      "The answer mentions absent-source.md but cites only one returned source."
+    );
+    const assistantArticle = answer.closest("article") as HTMLElement;
+    const referenceSection = within(assistantArticle).getByLabelText("References for this answer");
+
+    expect(referenceSection.querySelectorAll(".reference-card")).toHaveLength(1);
+    expect(within(referenceSection as HTMLElement).getByText(/returned-source\.md/)).toBeTruthy();
+    expect(within(referenceSection as HTMLElement).queryByText(/absent-source\.md/)).toBeNull();
+  });
+
   it("does not imply optional locator metadata when a reference omits it", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
@@ -503,6 +669,86 @@ describe("ChatShell", () => {
 
     expect(alert.textContent).toContain("The answer did not pass validation.");
     expect(screen.queryByText("Malformed reference answer")).toBeNull();
+  });
+
+  it("fails closed when a grounded answer contains an empty reference path", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          answer: "Blank source paths should not render.",
+          references: [
+            {
+              fullPath: "",
+              fileType: "markdown"
+            }
+          ]
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Return an empty reference path" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const alert = await screen.findByRole("alert");
+
+    expect(alert.textContent).toContain("The answer did not pass validation.");
+    expect(screen.queryByText("Blank source paths should not render.")).toBeNull();
+  });
+
+  it("fails closed when locator metadata is present but empty", async () => {
+    const emptyLocatorCases = [
+      {
+        question: "Return empty sheet metadata",
+        reference: {
+          fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/source.xlsx",
+          fileType: "excel",
+          workbookSheet: ""
+        }
+      },
+      {
+        question: "Return empty section metadata",
+        reference: {
+          fullPath: "C:/Users/camin/workspace/ford-training/knowledge-folders/default/source.md",
+          fileType: "markdown",
+          section: ""
+        }
+      }
+    ];
+
+    for (const emptyLocatorCase of emptyLocatorCases) {
+      window.sessionStorage.clear();
+      vi.restoreAllMocks();
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            answer: "Empty locator metadata should not create hidden distinct cards.",
+            references: [emptyLocatorCase.reference]
+          })
+        )
+      );
+      const { unmount } = render(<ChatShell />);
+
+      const composer = screen.getByLabelText<HTMLTextAreaElement>(
+        "Ask a question about the configured knowledge folder."
+      );
+
+      fireEvent.change(composer, { target: { value: emptyLocatorCase.question } });
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+      const alert = await screen.findByRole("alert");
+
+      expect(alert.textContent).toContain("The answer did not pass validation.");
+      expect(screen.queryByText("Empty locator metadata should not create hidden distinct cards.")).toBeNull();
+
+      unmount();
+    }
   });
 
   it("does not render whitespace-only answers as grounded", async () => {
