@@ -1,4 +1,4 @@
-import type { GuardedKnowledgePath, IndexingResult, KnowledgeIndex, KnowledgeRoot, KnowledgeRootStatus, SourceChunk } from "./types";
+import type { ChatErrorCode, GuardedKnowledgePath, IndexingResult, KnowledgeIndex, KnowledgeRoot, KnowledgeRootStatus, SourceChunk } from "./types";
 
 export type KnowledgeSourceScanner = {
   scan(root: KnowledgeRoot): Promise<GuardedKnowledgePath[]>;
@@ -22,4 +22,17 @@ export type KnowledgeRootStatusChecker = {
 
 export type IndexingService = {
   index(root: KnowledgeRoot): Promise<IndexingResult>;
+};
+
+export type GeminiImagePart = {
+  mimeType: string;
+  data: Buffer;
+};
+
+export type GeminiGenerateResult =
+  | { ok: true; text: string }
+  | { ok: false; code: Extract<ChatErrorCode, "gemini_config" | "gemini_call">; message: string };
+
+export type GeminiAdapter = {
+  generate(prompt: string, imageParts?: GeminiImagePart[]): Promise<GeminiGenerateResult>;
 };

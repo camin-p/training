@@ -1,5 +1,13 @@
 # Deferred Work
 
+## Deferred from: code review of 2-4-create-server-side-gemini-adapter-foundation (2026-07-01)
+
+- Buffer size guard before base64 conversion of large images [`gemini-adapter.ts:35`] — story 2.5 concern; add configurable max-bytes limit when image ingestion is implemented
+- Stale apiKey in closure — no key rotation path [`gemini-adapter.ts:44`] — v1 defers key rotation; revisit if hot-reload or multi-tenant scenarios emerge
+- GEMINI_MODEL env var no format validation [`gemini-config.ts:17`] — low risk in v1; add trim + non-empty check when model aliasing is needed
+- Prompt parameter no validation — empty/oversized prompts reach SDK unchecked — callers own input validation in v1; add boundary checks in answer-generation story
+- `response.text ?? ""` silent fallback — no operational diagnostic for null/empty Gemini response — intentional for now; add metric when observability story is implemented
+
 ## Deferred from: code review of 2-3-ingest-pdf-word-and-excel-sources (2026-07-01)
 
 - PDF no file-size guard before full memory load — valid concern but outside story 2.3 scope; add configurable size threshold when performance budgets are defined
