@@ -1,4 +1,34 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SourceChunk } from "@/src/domain/types";
+
+const mocks = vi.hoisted(() => ({
+  generateAnswer: vi.fn(),
+  resolveGeminiConfig: vi.fn(),
+  createGeminiAdapter: vi.fn(),
+  createJsonIndexReader: vi.fn(),
+  createPromptFileAdapter: vi.fn()
+}));
+
+vi.mock("@/src/application/chat-service", () => ({
+  generateAnswer: mocks.generateAnswer
+}));
+
+vi.mock("@/src/adapters/gemini/gemini-config", () => ({
+  resolveGeminiConfig: mocks.resolveGeminiConfig
+}));
+
+vi.mock("@/src/adapters/gemini/gemini-adapter", () => ({
+  createGeminiAdapter: mocks.createGeminiAdapter
+}));
+
+vi.mock("@/src/adapters/index/json-index-reader", () => ({
+  createJsonIndexReader: mocks.createJsonIndexReader
+}));
+
+vi.mock("@/src/adapters/prompts/prompt-file-adapter", () => ({
+  createPromptFileAdapter: mocks.createPromptFileAdapter
+}));
+
 import { POST } from "./route";
 
 function makeRequest(body: unknown) {
@@ -8,19 +38,60 @@ function makeRequest(body: unknown) {
   });
 }
 
+function makeChunk(overrides: Partial<SourceChunk> = {}): SourceChunk {
+  return {
+    chunkId: "chunk-1",
+    sourceId: "source-1",
+    fullPath: "C:/knowledge/policy.md",
+    fileType: "markdown",
+    textExcerpt: "SLA policy is 4 hours.",
+    createdAt: "2026-07-01T00:00:00.000Z",
+    updatedAt: "2026-07-01T00:00:00.000Z",
+    ...overrides
+  };
+}
+
 describe("POST /api/agent/chat", () => {
-  it("accepts non-empty plain-text questions and returns the API envelope", async () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.resolveGeminiConfig.mockReturnValue({
+      ok: true,
+      config: { apiKey: "test-key", model: "gemini-2.5-flash" }
+    });
+    mocks.createGeminiAdapter.mockReturnValue({ generate: vi.fn() });
+    mocks.createJsonIndexReader.mockReturnValue({ read: vi.fn() });
+    mocks.createPromptFileAdapter.mockReturnValue({ load: vi.fn() });
+    mocks.generateAnswer.mockResolvedValue({
+      ok: true,
+      answer: "The SLA is 4 hours.",
+      chunks: [makeChunk({ section: "SLA" })],
+      promptReloaded: false
+    });
+  });
+
+  it("accepts non-empty plain-text questions and returns a grounded API envelope", async () => {
     const response = await POST(makeRequest({ question: "Where is the guide?", recentMessages: [] }));
     const body = await response.json();
 
     expect(response.status).toBe(200);
     expect(body).toEqual({
       ok: true,
-      references: [],
+      answer: "The SLA is 4 hours.",
+      references: [{ fullPath: "C:/knowledge/policy.md", fileType: "markdown", section: "SLA" }],
       diagnostics: {
-        retrievedCount: 0
+        retrievedCount: 1,
+        promptReloaded: false
       }
     });
+    expect(mocks.generateAnswer).toHaveBeenCalledWith(
+      "Where is the guide?",
+      expect.objectContaining({
+        reader: expect.any(Object),
+        loader: expect.any(Object),
+        gemini: expect.any(Object),
+        logger: expect.any(Object)
+      })
+    );
   });
 
   it("rejects empty questions with a typed error envelope", async () => {
@@ -63,5 +134,101 @@ describe("POST /api/agent/chat", () => {
     expect(body.ok).toBe(true);
     expect(body).not.toHaveProperty("conversationId");
     expect(body).not.toHaveProperty("messages");
+  });
+
+  it("returns an unsupported envelope from the answer pipeline", async () => {
+    mocks.generateAnswer.mockResolvedValueOnce({
+      ok: true,
+      unsupported: {
+        reason: "no_relevant_source",
+        message: "No relevant information was found."
+      },
+      chunks: []
+    });
+
+    const response = await POST(makeRequest({ question: "Unknown topic" }));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toEqual({
+      ok: true,
+      references: [],
+      unsupported: {
+        reason: "no_relevant_source",
+        message: "No relevant information was found."
+      },
+      diagnostics: {
+        retrievedCount: 0
+      }
+    });
+  });
+
+  it("returns a gemini_config envelope when server configuration is missing", async () => {
+    mocks.resolveGeminiConfig.mockReturnValueOnce({
+      ok: false,
+      code: "gemini_config",
+      message: "GEMINI_API_KEY is not set"
+    });
+
+    const response = await POST(makeRequest({ question: "Where is the guide?" }));
+    const body = await response.json();
+
+    expect(response.status).toBe(500);
+    expect(body).toEqual({
+      ok: false,
+      references: [],
+      error: {
+        code: "gemini_config",
+        message: "GEMINI_API_KEY is not set"
+      }
+    });
+    expect(mocks.generateAnswer).not.toHaveBeenCalled();
+  });
+
+  it("returns a typed error envelope when the answer pipeline fails", async () => {
+    mocks.generateAnswer.mockResolvedValueOnce({
+      ok: false,
+      code: "validation_failed",
+      message: "Answer failed validation after the repair attempt."
+    });
+
+    const response = await POST(makeRequest({ question: "Where is the guide?" }));
+    const body = await response.json();
+
+    expect(response.status).toBe(500);
+    expect(body).toEqual({
+      ok: false,
+      references: [],
+      error: {
+        code: "validation_failed",
+        message: "Answer failed validation after the repair attempt."
+      }
+    });
+  });
+
+  it("redacts sensitive logger metadata before writing route logs", async () => {
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    mocks.generateAnswer.mockImplementationOnce(async (_question: string, options: { logger: { info: (event: string, metadata: Record<string, unknown>) => void } }) => {
+      options.logger.info("retrieval_complete", {
+        question: "Where is the secret guide?",
+        textExcerpt: "sensitive source text",
+        retrievedCount: 1
+      });
+      return {
+        ok: true,
+        answer: "The SLA is 4 hours.",
+        chunks: [makeChunk({ section: "SLA" })],
+        promptReloaded: false
+      };
+    });
+
+    await POST(makeRequest({ question: "Where is the guide?" }));
+
+    expect(infoSpy).toHaveBeenCalledWith("chat_route_info", {
+      event: "retrieval_complete",
+      metadata: { retrievedCount: 1 }
+    });
+
+    infoSpy.mockRestore();
   });
 });

@@ -1,5 +1,30 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import type { AgentResponse, ChatRequest } from "@/src/domain/types";
+import type { OperationalLogger } from "@/src/domain/ports";
+import { generateAnswer } from "@/src/application/chat-service";
+import { toAgentResponse } from "@/src/application/chat-envelope";
+import { createGeminiAdapter } from "@/src/adapters/gemini/gemini-adapter";
+import { resolveGeminiConfig } from "@/src/adapters/gemini/gemini-config";
+import { createJsonIndexReader } from "@/src/adapters/index/json-index-reader";
+import { createPromptFileAdapter } from "@/src/adapters/prompts/prompt-file-adapter";
+
+function sanitizeLogMetadata(metadata: Record<string, string | number | boolean | null>) {
+  const safeMetadata = { ...metadata };
+  delete safeMetadata.question;
+  delete safeMetadata.answer;
+  delete safeMetadata.prompt;
+  delete safeMetadata.textExcerpt;
+  return safeMetadata;
+}
+
+const routeLogger: OperationalLogger = {
+  info: (event, metadata) => {
+    console.info("chat_route_info", { event, metadata: sanitizeLogMetadata(metadata) });
+  },
+  warn: (event, metadata) => {
+    console.warn("chat_route_warn", { event, metadata: sanitizeLogMetadata(metadata) });
+  }
+};
 
 function errorResponse(message: string, status = 400) {
   const response: AgentResponse = {
@@ -36,7 +61,7 @@ function isChatRequest(value: unknown): value is ChatRequest {
   return hasValidQuestion && hasValidRecentMessages;
 }
 
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   let body: unknown;
 
   try {
@@ -49,13 +74,27 @@ export async function POST(request: NextRequest) {
     return errorResponse("Chat requests require a non-empty plain-text question.");
   }
 
-  const response: AgentResponse = {
-    ok: true,
-    references: [],
-    diagnostics: {
-      retrievedCount: 0
-    }
-  };
+  const configResult = resolveGeminiConfig();
+  if (!configResult.ok) {
+    return NextResponse.json(
+      toAgentResponse({
+        ok: false,
+        code: configResult.code,
+        message: configResult.message
+      }),
+      { status: 500 }
+    );
+  }
 
-  return NextResponse.json(response);
+  const result = await generateAnswer(body.question, {
+    reader: createJsonIndexReader(),
+    loader: createPromptFileAdapter(),
+    gemini: createGeminiAdapter(configResult.config),
+    logger: routeLogger
+  });
+
+  const response = toAgentResponse(result);
+  const status = result.ok ? 200 : 500;
+
+  return NextResponse.json(response, { status });
 }

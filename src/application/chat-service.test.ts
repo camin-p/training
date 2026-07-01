@@ -3,13 +3,12 @@ import { generateAnswer, INSUFFICIENT_GROUNDING_MARKER } from "./chat-service";
 import type {
   GeminiAdapter,
   GeminiGenerateResult,
-  KnowledgeIndex,
   KnowledgeIndexReader,
   OperationalLogger,
   PromptLoadResult,
   PromptLoader
 } from "@/src/domain/ports";
-import type { SourceChunk } from "@/src/domain/types";
+import type { KnowledgeIndex, SourceChunk } from "@/src/domain/types";
 import path from "path";
 
 function sequenceAdapter(responses: GeminiGenerateResult[]): GeminiAdapter {
@@ -176,7 +175,7 @@ describe("chat-service", () => {
         ok: true,
         unsupported: { reason: "insufficient_grounding" }
       });
-      if (result.ok && "unsupported" in result) {
+      if (result.ok && result.unsupported) {
         expect(result.unsupported.message.length).toBeGreaterThan(0);
       }
     });
