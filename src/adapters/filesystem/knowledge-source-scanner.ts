@@ -4,7 +4,7 @@ import type { KnowledgeSourceScanner } from "@/src/domain/ports";
 import type { GuardedKnowledgePath, KnowledgeRoot } from "@/src/domain/types";
 import { guardKnowledgePath } from "./knowledge-root-adapter";
 
-const TEXT_LIKE_EXTENSIONS = new Set([".md", ".markdown", ".txt", ".text"]);
+const SUPPORTED_SOURCE_EXTENSIONS = new Set([".md", ".markdown", ".txt", ".text", ".pdf", ".docx", ".xlsx", ".xlsm"]);
 
 type SourceScannerFs = {
   readdir(fullPath: string, options: { withFileTypes: true }): Promise<MinimalDirent[]>;
@@ -69,7 +69,7 @@ async function scanDirectory(
       continue;
     }
 
-    if ((!entry.isFile() && !entry.isSymbolicLink?.()) || !TEXT_LIKE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+    if ((!entry.isFile() && !entry.isSymbolicLink?.()) || !SUPPORTED_SOURCE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
       continue;
     }
 

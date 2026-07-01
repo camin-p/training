@@ -18,20 +18,28 @@ describe("knowledge source scanner", () => {
     await fs.rm(tempDir, { recursive: true, force: true });
   });
 
-  it("recursively scans markdown and text-like sources inside the guarded root", async () => {
+  it("recursively scans supported source files inside the guarded root", async () => {
     await fs.mkdir(path.join(tempDir, "nested"), { recursive: true });
     await fs.writeFile(path.join(tempDir, "a.md"), "A", "utf8");
     await fs.writeFile(path.join(tempDir, "nested", "b.markdown"), "B", "utf8");
     await fs.writeFile(path.join(tempDir, "nested", "c.txt"), "C", "utf8");
-    await fs.writeFile(path.join(tempDir, "skip.pdf"), "later story", "utf8");
+    await fs.writeFile(path.join(tempDir, "source.pdf"), "PDF", "utf8");
+    await fs.writeFile(path.join(tempDir, "manual.docx"), "Word", "utf8");
+    await fs.writeFile(path.join(tempDir, "book.xlsx"), "Excel", "utf8");
+    await fs.writeFile(path.join(tempDir, "macro.xlsm"), "Excel", "utf8");
+    await fs.writeFile(path.join(tempDir, "skip.png"), "later story", "utf8");
 
     const scanner = createKnowledgeSourceScanner();
     const results = await scanner.scan(root);
 
     expect(results).toEqual([
       expect.objectContaining({ ok: true, fullPath: path.join(tempDir, "a.md") }),
+      expect.objectContaining({ ok: true, fullPath: path.join(tempDir, "book.xlsx") }),
+      expect.objectContaining({ ok: true, fullPath: path.join(tempDir, "macro.xlsm") }),
+      expect.objectContaining({ ok: true, fullPath: path.join(tempDir, "manual.docx") }),
       expect.objectContaining({ ok: true, fullPath: path.join(tempDir, "nested", "b.markdown") }),
-      expect.objectContaining({ ok: true, fullPath: path.join(tempDir, "nested", "c.txt") })
+      expect.objectContaining({ ok: true, fullPath: path.join(tempDir, "nested", "c.txt") }),
+      expect.objectContaining({ ok: true, fullPath: path.join(tempDir, "source.pdf") })
     ]);
   });
 
