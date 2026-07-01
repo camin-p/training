@@ -40,7 +40,9 @@ describe("indexing service", () => {
           textExcerpt: "Welcome to the training guide."
         })
       ],
-      skippedSources: []
+      skippedSources: [],
+      scannedCount: 1,
+      indexedSourceCount: 1
     });
     expect(writes).toEqual([result]);
   });
@@ -69,6 +71,8 @@ describe("indexing service", () => {
         reason: "read failed"
       }
     ]);
+    expect(result.scannedCount).toBe(2);
+    expect(result.indexedSourceCount).toBe(1);
   });
 
   it("logs skipped sources without document content", async () => {
@@ -83,15 +87,13 @@ describe("indexing service", () => {
       logger: loggerFor(logs)
     });
 
-    expect(logs).toEqual([
-      {
-        event: "knowledge_source_skipped",
-        metadata: {
-          fullPath: readablePath,
-          reason: "read failed"
-        }
+    expect(logs).toContainEqual({
+      event: "knowledge_source_skipped",
+      metadata: {
+        fullPath: readablePath,
+        reason: "read failed"
       }
-    ]);
+    });
   });
 
   it("skips scanning when the knowledge root status is not ok", async () => {
@@ -117,6 +119,8 @@ describe("indexing service", () => {
 
     expect(result.chunks).toEqual([]);
     expect(result.skippedSources).toEqual([{ fullPath: root.fullPath, reason: "missing_folder" }]);
+    expect(result.scannedCount).toBe(0);
+    expect(result.indexedSourceCount).toBe(0);
     expect(logs).toEqual([
       {
         event: "knowledge_source_skipped",
@@ -150,6 +154,95 @@ describe("indexing service", () => {
       fullPath: outsidePath,
       reason: "outside_knowledge_root"
     });
+    expect(result.scannedCount).toBe(2);
+    expect(result.indexedSourceCount).toBe(1);
+  });
+
+  it("emits indexing_complete info log with correct counts after successful indexing", async () => {
+    const logs: unknown[] = [];
+    await indexKnowledgeRoot(root, {
+      now: () => new Date("2026-07-01T01:00:00.000Z"),
+      rootStatusChecker: okRootStatusChecker(),
+      scanner: scannerFor([readablePath, secondReadablePath]),
+      parser: parserFor({
+        [readablePath]: [chunk(readablePath, 0, "First file.", "2026-07-01T00:00:00.000Z")],
+        [secondReadablePath]: [chunk(secondReadablePath, 0, "Second file.", "2026-07-01T00:00:00.000Z")]
+      }),
+      writer: writerFor([]),
+      logger: loggerFor(logs)
+    });
+
+    expect(logs).toContainEqual({
+      event: "indexing_complete",
+      metadata: {
+        rootPath: root.fullPath,
+        scannedCount: 2,
+        indexedSourceCount: 2,
+        skippedCount: 0,
+        generatedAt: "2026-07-01T01:00:00.000Z"
+      }
+    });
+  });
+
+  it("indexing_complete log reflects correct skipped count when a parser fails", async () => {
+    const logs: unknown[] = [];
+    await indexKnowledgeRoot(root, {
+      now: () => new Date("2026-07-01T01:00:00.000Z"),
+      rootStatusChecker: okRootStatusChecker(),
+      scanner: scannerFor([readablePath, secondReadablePath]),
+      parser: parserFor(
+        { [secondReadablePath]: [chunk(secondReadablePath, 0, "Good file.", "2026-07-01T00:00:00.000Z")] },
+        readablePath
+      ),
+      writer: writerFor([]),
+      logger: loggerFor(logs)
+    });
+
+    expect(logs).toContainEqual({
+      event: "indexing_complete",
+      metadata: {
+        rootPath: root.fullPath,
+        scannedCount: 2,
+        indexedSourceCount: 1,
+        skippedCount: 1,
+        generatedAt: "2026-07-01T01:00:00.000Z"
+      }
+    });
+  });
+
+  it("counts a source as indexed even when parser returns no chunks", async () => {
+    const result = await indexKnowledgeRoot(root, {
+      now: () => new Date("2026-07-01T01:00:00.000Z"),
+      rootStatusChecker: okRootStatusChecker(),
+      scanner: scannerFor([readablePath]),
+      parser: parserFor({ [readablePath]: [] }),
+      writer: writerFor([])
+    });
+
+    expect(result.scannedCount).toBe(1);
+    expect(result.indexedSourceCount).toBe(1);
+    expect(result.skippedSources).toHaveLength(0);
+  });
+
+  it("does not emit indexing_complete when root is unavailable", async () => {
+    const logs: unknown[] = [];
+    await indexKnowledgeRoot(root, {
+      now: () => new Date("2026-07-01T01:00:00.000Z"),
+      rootStatusChecker: {
+        check: async () => ({
+          ok: false,
+          root,
+          error: { code: "missing_folder", message: "Knowledge folder is missing" }
+        })
+      },
+      scanner: { scan: async () => [] },
+      parser: parserFor({}),
+      writer: writerFor([]),
+      logger: loggerFor(logs)
+    });
+
+    const completionLogs = logs.filter((l) => (l as { event: string }).event === "indexing_complete");
+    expect(completionLogs).toHaveLength(0);
   });
 
   function scannerFor(paths: string[]): KnowledgeSourceScanner {
@@ -181,6 +274,9 @@ describe("indexing service", () => {
   function loggerFor(logs: unknown[]): OperationalLogger {
     return {
       warn: (event, metadata) => {
+        logs.push({ event, metadata });
+      },
+      info: (event, metadata) => {
         logs.push({ event, metadata });
       }
     };

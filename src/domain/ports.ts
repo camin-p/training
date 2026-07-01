@@ -14,6 +14,7 @@ export type KnowledgeIndexWriter = {
 
 export type OperationalLogger = {
   warn(event: string, metadata: Record<string, string | number | boolean | null>): void;
+  info(event: string, metadata: Record<string, string | number | boolean | null>): void;
 };
 
 export type KnowledgeRootStatusChecker = {

@@ -102,6 +102,8 @@ export type KnowledgeIndex = {
   root: KnowledgeRoot;
   chunks: SourceChunk[];
   skippedSources: SkippedSource[];
+  scannedCount: number;
+  indexedSourceCount: number;
 };
 
 export type IndexingResult = KnowledgeIndex;

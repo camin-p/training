@@ -29,7 +29,7 @@ export async function indexKnowledgeRoot(root: KnowledgeRoot, options: IndexKnow
         reason: status.error.code
       });
 
-      const unavailableIndex = createIndex(generatedAt, root, [], skippedSources);
+      const unavailableIndex = createIndex(generatedAt, root, [], skippedSources, 0, 0);
       await options.writer.write(unavailableIndex);
 
       return unavailableIndex;
@@ -38,6 +38,7 @@ export async function indexKnowledgeRoot(root: KnowledgeRoot, options: IndexKnow
 
   const scannedSources = await options.scanner.scan(root);
   const chunks: SourceChunk[] = [];
+  let indexedSourceCount = 0;
 
   for (const source of scannedSources) {
     if (!source.ok) {
@@ -50,6 +51,7 @@ export async function indexKnowledgeRoot(root: KnowledgeRoot, options: IndexKnow
 
     try {
       chunks.push(...(await options.parser.parse(source)));
+      indexedSourceCount++;
     } catch (error) {
       recordSkippedSource(skippedSources, options.logger, {
         fullPath: source.fullPath,
@@ -58,19 +60,36 @@ export async function indexKnowledgeRoot(root: KnowledgeRoot, options: IndexKnow
     }
   }
 
-  const index = createIndex(generatedAt, root, chunks, skippedSources);
+  const index = createIndex(generatedAt, root, chunks, skippedSources, scannedSources.length, indexedSourceCount);
 
   await options.writer.write(index);
+
+  options.logger?.info("indexing_complete", {
+    rootPath: root.fullPath,
+    scannedCount: scannedSources.length,
+    indexedSourceCount,
+    skippedCount: skippedSources.length,
+    generatedAt
+  });
 
   return index;
 }
 
-function createIndex(generatedAt: string, root: KnowledgeRoot, chunks: SourceChunk[], skippedSources: SkippedSource[]): KnowledgeIndex {
+function createIndex(
+  generatedAt: string,
+  root: KnowledgeRoot,
+  chunks: SourceChunk[],
+  skippedSources: SkippedSource[],
+  scannedCount: number,
+  indexedSourceCount: number
+): KnowledgeIndex {
   return {
     generatedAt,
     root,
     chunks,
-    skippedSources
+    skippedSources,
+    scannedCount,
+    indexedSourceCount
   };
 }
 

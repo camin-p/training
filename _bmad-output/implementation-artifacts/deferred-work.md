@@ -1,5 +1,10 @@
 # Deferred Work
 
+## Deferred from: code review of 2-6-build-index-status-and-privacy-limited-operational-logs (2026-07-01)
+
+- `generatedAt` in `indexing_complete` log metadata is redundant with the index field [`indexing-service.ts:72`] — minor cosmetic; remove if log verbosity becomes a concern
+- Gemini and filesystem failure scenarios not explicitly separated in test suite — covered by existing try-catch pattern; add dedicated test scenarios when Gemini integration is exercised end-to-end
+
 ## Deferred from: code review of 2-5-ingest-image-sources-with-gemini-descriptors (2026-07-01)
 
 - No file-size guard before `fs.readFile` on image files [`image-parser.ts:31`] — pre-existing pattern across all parsers; add configurable max-bytes limit when performance budgets are defined

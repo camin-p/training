@@ -22,7 +22,9 @@ describe("json index adapter", () => {
       generatedAt: "2026-07-01T01:00:00.000Z",
       root,
       chunks: [],
-      skippedSources: []
+      skippedSources: [],
+      scannedCount: 0,
+      indexedSourceCount: 0
     };
 
     await createJsonIndexWriter(path.join(tempDir, ".cache", "knowledge-index")).write(index);
