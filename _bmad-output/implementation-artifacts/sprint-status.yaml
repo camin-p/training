@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-06-30T20:17:31+07:00
-last_updated: 2026-07-01T21:00:00+07:00
+last_updated: 2026-07-01T23:00:00+07:00
 project: ford-training
 project_key: NOKEY
 tracking_system: file-system
@@ -86,7 +86,7 @@ development_status:
   epic-5: in-progress
   5-1-create-sample-incident-ticket-files-with-status-and-sla-outcomes: done
   5-2-add-incident-guard-rail-instructions: done
-  5-3-add-incident-validation-instructions: backlog
+  5-3-add-incident-validation-instructions: done
   5-4-add-incident-workflow-instructions: backlog
   5-5-add-incident-output-restriction-instructions: backlog
   5-6-verify-incident-use-case-questions-end-to-end: backlog

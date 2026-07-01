@@ -1,5 +1,10 @@
 # Deferred Work
 
+## Deferred from: code review of 5-3-add-incident-validation-instructions (2026-07-01)
+
+- Binary grounded/ungrounded breaks on multi-ticket queries — system-level design decision; current system behavior is already binary via guard-rail; partial-grounding support requires multi-file changes; track for story 5.6 E2E verification
+- No sequencing contract between guard-rail (generation-time) and validation (pre-return) layers — establishing inter-layer ordering rules is story 5.4 (workflow instructions) scope
+
 ## Deferred from: code review of 5-2-add-incident-guard-rail-instructions (2026-07-01)
 
 - Sensitive data rule has no output filter — `incident-tracking.md` prohibits credential/PII reproduction but `chat-service.ts` validation has no post-generation output scanner; if LLM violates the rule the response reaches the user unchanged; requires adding PII/credential scanning to the validation layer
