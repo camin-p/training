@@ -3,6 +3,17 @@
 ## Deferred from: code review of 5-3-add-incident-validation-instructions (2026-07-01)
 
 - Binary grounded/ungrounded breaks on multi-ticket queries — system-level design decision; current system behavior is already binary via guard-rail; partial-grounding support requires multi-file changes; track for story 5.6 E2E verification
+
+## Deferred from: code review of 5-4-add-incident-workflow-instructions (2026-07-01)
+
+- Current-time dependency — determining "SLA at risk" or "SLA breached" for open tickets requires knowing the current timestamp; this is not grounded in retrieved incident files; architecture-level fix (inject current datetime into retrieval context)
+- Partial ticket ID prefix matching (INC-10 vs INC-100 vs INC-1001) — retrieval layer concern; prompt cannot reliably enforce exact vs prefix matching
+- Ticket with zero meaningful fields — extreme edge case; missing-field reporting partially covers; may revisit in story 5.6 E2E
+- SLA target expressed as relative time ("72h from open") — computing absolute deadline from opened-at is borderline inference; may revisit in story 5.6
+- False positive match via ticket ID referenced in another ticket's description — retrieval layer concern; not addressable at prompt level
+- Ambiguous question scope ("Ford incidents") — broader system design; retrieval layer bounds scope via chunk count
+- Multiple retrieved chunks representing different versions of same ticket — retrieval dedup concern; not addressable at prompt level
+- SLA label variations across corpus files — "reproduce it accurately" already handles per-ticket; normalization requires corpus schema standardization
 - No sequencing contract between guard-rail (generation-time) and validation (pre-return) layers — establishing inter-layer ordering rules is story 5.4 (workflow instructions) scope
 
 ## Deferred from: code review of 5-2-add-incident-guard-rail-instructions (2026-07-01)
