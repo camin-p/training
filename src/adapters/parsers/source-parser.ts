@@ -1,8 +1,9 @@
 import path from "node:path";
-import type { SourceParser } from "@/src/domain/ports";
+import type { GeminiAdapter, SourceParser } from "@/src/domain/ports";
 import type { GuardedKnowledgePath, SourceChunk } from "@/src/domain/types";
 import { parseDocxSource } from "./docx-parser";
 import { parseExcelSource } from "./excel-parser";
+import { createImageParser } from "./image-parser";
 import { parseMarkdownSource } from "./markdown-parser";
 import { parsePdfSource } from "./pdf-parser";
 
@@ -23,6 +24,16 @@ const DEFAULT_PARSERS: Record<string, ParserFunction> = {
   ".xlsx": parseExcelSource,
   ".xlsm": parseExcelSource
 };
+
+const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".gif", ".webp"];
+
+export function createImageParserMap(
+  adapter: GeminiAdapter,
+  options?: ParserOptions
+): Record<string, ParserFunction> {
+  const parser = createImageParser(adapter, options);
+  return Object.fromEntries(IMAGE_EXTENSIONS.map((ext) => [ext, parser]));
+}
 
 export function createSourceParser(parsers: Record<string, ParserFunction> = DEFAULT_PARSERS, options?: ParserOptions): SourceParser {
   return {

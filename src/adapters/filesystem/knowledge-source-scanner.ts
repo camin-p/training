@@ -4,7 +4,7 @@ import type { KnowledgeSourceScanner } from "@/src/domain/ports";
 import type { GuardedKnowledgePath, KnowledgeRoot } from "@/src/domain/types";
 import { guardKnowledgePath } from "./knowledge-root-adapter";
 
-const SUPPORTED_SOURCE_EXTENSIONS = new Set([".md", ".markdown", ".txt", ".text", ".pdf", ".docx", ".xlsx", ".xlsm"]);
+const SUPPORTED_SOURCE_EXTENSIONS = new Set([".md", ".markdown", ".txt", ".text", ".pdf", ".docx", ".xlsx", ".xlsm", ".jpg", ".jpeg", ".png", ".gif", ".webp"]);
 
 type SourceScannerFs = {
   readdir(fullPath: string, options: { withFileTypes: true }): Promise<MinimalDirent[]>;

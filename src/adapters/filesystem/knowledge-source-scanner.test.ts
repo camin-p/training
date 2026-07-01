@@ -27,7 +27,7 @@ describe("knowledge source scanner", () => {
     await fs.writeFile(path.join(tempDir, "manual.docx"), "Word", "utf8");
     await fs.writeFile(path.join(tempDir, "book.xlsx"), "Excel", "utf8");
     await fs.writeFile(path.join(tempDir, "macro.xlsm"), "Excel", "utf8");
-    await fs.writeFile(path.join(tempDir, "skip.png"), "later story", "utf8");
+    await fs.writeFile(path.join(tempDir, "skip.png"), "image file", "utf8");
 
     const scanner = createKnowledgeSourceScanner();
     const results = await scanner.scan(root);
@@ -39,6 +39,7 @@ describe("knowledge source scanner", () => {
       expect.objectContaining({ ok: true, fullPath: path.join(tempDir, "manual.docx") }),
       expect.objectContaining({ ok: true, fullPath: path.join(tempDir, "nested", "b.markdown") }),
       expect.objectContaining({ ok: true, fullPath: path.join(tempDir, "nested", "c.txt") }),
+      expect.objectContaining({ ok: true, fullPath: path.join(tempDir, "skip.png") }),
       expect.objectContaining({ ok: true, fullPath: path.join(tempDir, "source.pdf") })
     ]);
   });

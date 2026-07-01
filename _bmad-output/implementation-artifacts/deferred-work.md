@@ -1,5 +1,9 @@
 # Deferred Work
 
+## Deferred from: code review of 2-5-ingest-image-sources-with-gemini-descriptors (2026-07-01)
+
+- No file-size guard before `fs.readFile` on image files [`image-parser.ts:31`] — pre-existing pattern across all parsers; add configurable max-bytes limit when performance budgets are defined
+
 ## Deferred from: code review of 2-4-create-server-side-gemini-adapter-foundation (2026-07-01)
 
 - Buffer size guard before base64 conversion of large images [`gemini-adapter.ts:35`] — story 2.5 concern; add configurable max-bytes limit when image ingestion is implemented

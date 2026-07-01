@@ -1,5 +1,5 @@
 # generated: 2026-06-30T20:17:31+07:00
-# last_updated: 2026-07-01T08:15:00+07:00
+# last_updated: 2026-07-01T10:00:00+07:00
 # project: ford-training
 # project_key: NOKEY
 # tracking_system: file-system
@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-06-30T20:17:31+07:00
-last_updated: 2026-07-01T09:30:00+07:00
+last_updated: 2026-07-01T10:00:00+07:00
 project: ford-training
 project_key: NOKEY
 tracking_system: file-system
@@ -61,7 +61,7 @@ development_status:
   2-2-ingest-markdown-and-text-like-sources-into-the-index: done
   2-3-ingest-pdf-word-and-excel-sources: done
   2-4-create-server-side-gemini-adapter-foundation: done
-  2-5-ingest-image-sources-with-gemini-descriptors: backlog
+  2-5-ingest-image-sources-with-gemini-descriptors: done
   2-6-build-index-status-and-privacy-limited-operational-logs: backlog
   epic-2-retrospective: optional
 
