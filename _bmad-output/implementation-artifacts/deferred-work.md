@@ -1,5 +1,11 @@
 # Deferred Work
 
+## Deferred from: code review of 5-2-add-incident-guard-rail-instructions (2026-07-01)
+
+- Sensitive data rule has no output filter — `incident-tracking.md` prohibits credential/PII reproduction but `chat-service.ts` validation has no post-generation output scanner; if LLM violates the rule the response reaches the user unchanged; requires adding PII/credential scanning to the validation layer
+- No test coverage for incident guard rail + marker interaction — no test exercises the combined `01-insufficient-grounding.md` + `incident-tracking.md` rules against the `INSUFFICIENT_GROUNDING:` marker detection in `chat-service.ts`; Story 5.6 end-to-end verification should cover this
+- "Non-public escalation procedures" undefined — `incident-tracking.md` prohibits reproducing "non-public escalation procedures" but the term has no definition; risk of over-restriction (hiding legitimate troubleshooting steps) or under-restriction; needs org-policy definition
+
 ## Deferred from: code review of 5-1-create-sample-incident-ticket-files-with-status-and-sla-outcomes (2026-07-01)
 
 - Field label spacing — "Affected Service / Customer:" uses spaces around slash across all 8 incident files; minor parsing fragility
