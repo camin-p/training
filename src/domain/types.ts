@@ -74,5 +74,34 @@ export type GuardedKnowledgePath =
       ok: false;
       root: KnowledgeRoot;
       rejectedPath: string;
-      reason: "outside_knowledge_root";
+      reason: "outside_knowledge_root" | "unreadable_source";
     };
+
+export type SourceFileType = Reference["fileType"];
+
+export type SourceChunk = {
+  chunkId: string;
+  sourceId: string;
+  fullPath: string;
+  fileType: SourceFileType;
+  textExcerpt: string;
+  createdAt: string;
+  updatedAt: string;
+  section?: string;
+  page?: number;
+  workbookSheet?: string;
+};
+
+export type SkippedSource = {
+  fullPath: string;
+  reason: string;
+};
+
+export type KnowledgeIndex = {
+  generatedAt: string;
+  root: KnowledgeRoot;
+  chunks: SourceChunk[];
+  skippedSources: SkippedSource[];
+};
+
+export type IndexingResult = KnowledgeIndex;
