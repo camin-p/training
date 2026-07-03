@@ -8,10 +8,12 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",
-    "index:build": "tsx scripts/build-index.ts"
+    "index:build": "tsx scripts/build-index.ts",
+    "prompts:push": "tsx scripts/push-langfuse-prompt.ts"
   },
   "dependencies": {
     "@google/genai": "^2.10.0",
+    "@langfuse/client": "^5.9.1",
     "@tailwindcss/postcss": "4.3.2",
     "exceljs": "^4.4.0",
     "mammoth": "^1.12.0",

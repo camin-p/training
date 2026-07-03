@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import type { AgentResponse, ChatRequest } from "@/src/domain/types";
-import type { GeminiImagePart, OperationalLogger } from "@/src/domain/ports";
+import type { GeminiImagePart, OperationalLogger, PromptLoader } from "@/src/domain/ports";
 import { generateAnswer } from "@/src/application/chat-service";
 import { toAgentResponse } from "@/src/application/chat-envelope";
 import { createGeminiAdapter } from "@/src/adapters/gemini/gemini-adapter";
 import { resolveGeminiConfig } from "@/src/adapters/gemini/gemini-config";
 import { createJsonIndexReader } from "@/src/adapters/index/json-index-reader";
-import { createPromptFileAdapter } from "@/src/adapters/prompts/prompt-file-adapter";
+import { createConfiguredPromptLoader } from "@/src/adapters/prompts/configured-prompt-loader";
 
 export const runtime = "nodejs";
 
@@ -27,6 +27,13 @@ const routeLogger: OperationalLogger = {
     console.warn("chat_route_warn", { event, metadata: sanitizeLogMetadata(metadata) });
   }
 };
+
+let promptLoaderPromise: Promise<PromptLoader> | undefined;
+
+function getPromptLoader(): Promise<PromptLoader> {
+  promptLoaderPromise ??= createConfiguredPromptLoader({ logger: routeLogger });
+  return promptLoaderPromise;
+}
 
 function errorResponse(message: string, status = 400) {
   const response: AgentResponse = {
@@ -142,7 +149,7 @@ export async function POST(request: Request) {
 
   const result = await generateAnswer(question, {
     reader: createJsonIndexReader(),
-    loader: createPromptFileAdapter(),
+    loader: await getPromptLoader(),
     gemini: createGeminiAdapter(configResult.config),
     logger: routeLogger,
     topK: 10,
