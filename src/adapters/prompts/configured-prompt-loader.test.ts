@@ -33,14 +33,14 @@ describe("configured-prompt-loader", () => {
     const loader = await createConfiguredPromptLoader({
       env: { LANGFUSE_PUBLIC_KEY: "pk", LANGFUSE_SECRET_KEY: "sk" },
       fileLoader: loaderFor("local prompt", 4),
-      langfuseLoader: loaderFor("managed prompt"),
+      langfuseLoader: loaderFor("managed prompt", 4),
       logger: loggerFor(logs)
     });
 
-    await expect(loader.load()).resolves.toEqual({ composedPrompt: "managed prompt", layerCount: 1 });
+    await expect(loader.load()).resolves.toEqual({ composedPrompt: "managed prompt", layerCount: 4 });
     expect(logs).toContainEqual({
       event: "langfuse_prompt_load_complete",
-      metadata: { fallback: false, layerCount: 1 }
+      metadata: { fallback: false, layerCount: 4 }
     });
   });
 

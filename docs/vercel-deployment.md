@@ -18,7 +18,10 @@ Set these in Vercel Project Settings > Environment Variables:
 - `LANGFUSE_PUBLIC_KEY` - optional; enables Langfuse Prompt Management when paired with `LANGFUSE_SECRET_KEY`.
 - `LANGFUSE_SECRET_KEY` - optional; keep secret in Vercel only.
 - `LANGFUSE_BASE_URL` - optional; defaults to Langfuse Cloud when unset by the SDK.
-- `LANGFUSE_PROMPT_NAME` - optional; defaults to `ford-training-system-prompt`.
+- `LANGFUSE_GUARD_RAIL_PROMPT_NAME` - optional; defaults to `ford-training-guard-rail`.
+- `LANGFUSE_VALIDATION_PROMPT_NAME` - optional; defaults to `ford-training-validation`.
+- `LANGFUSE_WORKFLOW_INSTRUCTION_PROMPT_NAME` - optional; defaults to `ford-training-workflow-instruction`.
+- `LANGFUSE_OUTPUT_RESTRICTION_PROMPT_NAME` - optional; defaults to `ford-training-output-restriction`.
 - `LANGFUSE_PROMPT_LABEL` - optional; defaults to `production`.
 - `LANGFUSE_TRACING_ENABLED` - optional; defaults to enabled when Langfuse keys are set. Use `false` to disable tracing.
 - `LANGFUSE_EXPORT_MODE` - optional; defaults to `immediate`, which is safer for serverless functions.
@@ -27,7 +30,14 @@ Do not commit `.env.local` or real API keys.
 
 ## Langfuse prompts
 
-The chat route prefers a Langfuse text prompt when `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set. If Langfuse is not configured, or the prompt fetch fails, it falls back to the local `prompts/` folders.
+The chat route prefers four Langfuse text prompts when `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set. It loads them in the same order as the local folders:
+
+1. `guard-rail`
+2. `validation`
+3. `workflow-instruction`
+4. `output-restriction`
+
+If Langfuse is not configured, or any prompt fetch fails, it falls back to the local `prompts/` folders.
 
 Push the current local prompt layers to Langfuse with:
 
@@ -35,7 +45,7 @@ Push the current local prompt layers to Langfuse with:
 npm run prompts:push
 ```
 
-This creates a new version of `LANGFUSE_PROMPT_NAME` and applies `LANGFUSE_PROMPT_LABEL`.
+This creates new versions of all four configured Langfuse prompt names and applies `LANGFUSE_PROMPT_LABEL`.
 
 ## Langfuse tracing
 

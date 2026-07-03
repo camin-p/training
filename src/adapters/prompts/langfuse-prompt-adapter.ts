@@ -1,4 +1,5 @@
 import type { PromptLoadResult, PromptLoader } from "@/src/domain/ports";
+import { PROMPT_LAYER_ORDER, type PromptLayerName } from "./prompt-file-adapter";
 
 type LangfuseTextPrompt = {
   compile(variables?: Record<string, string>): string;
@@ -18,7 +19,7 @@ export type LangfusePromptClient = {
 
 export type LangfusePromptAdapterOptions = {
   promptClient: LangfusePromptClient;
-  promptName: string;
+  promptNames: Record<PromptLayerName, string>;
   label?: string;
   cacheTtlSeconds?: number;
   fetchTimeoutMs?: number;
@@ -27,16 +28,23 @@ export type LangfusePromptAdapterOptions = {
 export function createLangfusePromptAdapter(options: LangfusePromptAdapterOptions): PromptLoader {
   return {
     async load(): Promise<PromptLoadResult> {
-      const prompt = await options.promptClient.get(options.promptName, {
-        type: "text",
-        label: options.label,
-        cacheTtlSeconds: options.cacheTtlSeconds,
-        fetchTimeoutMs: options.fetchTimeoutMs
-      });
+      const layers: string[] = [];
+
+      for (const layer of PROMPT_LAYER_ORDER) {
+        const prompt = await options.promptClient.get(options.promptNames[layer], {
+          type: "text",
+          label: options.label,
+          cacheTtlSeconds: options.cacheTtlSeconds,
+          fetchTimeoutMs: options.fetchTimeoutMs
+        });
+
+        const content = prompt.compile();
+        if (content.trim()) layers.push(content);
+      }
 
       return {
-        composedPrompt: prompt.compile(),
-        layerCount: 1
+        composedPrompt: layers.join("\n\n"),
+        layerCount: layers.length
       };
     }
   };
