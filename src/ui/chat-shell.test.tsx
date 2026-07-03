@@ -315,6 +315,42 @@ describe("ChatShell", () => {
     expect(within(assistantArticle as HTMLElement).queryByRole("button", { name: /references/i })).toBeNull();
   });
 
+  it("renders markdown answer tables as tables inside the assistant bubble", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          answer:
+            "| Ticket ID | Status | SLA State | Owner/Team |\n|---|---|---|---|\n| INC-0005 | Open | Breached | Teerasak Wongkham |",
+          references: [
+            {
+              fullPath:
+                "C:/Users/camin/workspace/ford-training/knowledge-folders/default/incidents/INC-0005-payment-gateway-outage.md",
+              fileType: "markdown"
+            }
+          ]
+        })
+      )
+    );
+    render(<ChatShell />);
+
+    const composer = screen.getByLabelText<HTMLTextAreaElement>(
+      "Ask a question about the configured knowledge folder."
+    );
+
+    fireEvent.change(composer, { target: { value: "Show breached incident as a table" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const table = await screen.findByRole("table");
+    const assistantArticle = table.closest("article") as HTMLElement;
+
+    expect(within(table).getByRole("columnheader", { name: "Ticket ID" })).toBeTruthy();
+    expect(within(table).getByRole("columnheader", { name: "SLA State" })).toBeTruthy();
+    expect(within(table).getByRole("cell", { name: "INC-0005" })).toBeTruthy();
+    expect(within(table).getByRole("cell", { name: "Breached" })).toBeTruthy();
+    expect(within(assistantArticle).getByRole("heading", { name: "References" })).toBeTruthy();
+  });
+
   it("renders each reference card with explicit full path and file type labels", async () => {
     const longPath =
       "C:/Users/camin/workspace/ford-training/knowledge-folders/default/training/materials/2026/deeply/nested/source-with-a-very-long-name-for-wrapping-verification.md";

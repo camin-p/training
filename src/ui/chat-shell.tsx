@@ -45,6 +45,17 @@ type ActiveReference = {
   focusKey: string;
 };
 
+type AnswerContentBlock =
+  | {
+      type: "paragraph";
+      text: string;
+    }
+  | {
+      type: "table";
+      headers: string[];
+      rows: string[][];
+    };
+
 const EMPTY_VISIBLE_MESSAGES: VisibleMessage[] = [];
 
 const runtimeErrorGuidance: Record<ChatErrorCode, string> = {
@@ -160,6 +171,110 @@ function dedupeReferences(references: Reference[]): Reference[] {
   }
 
   return uniqueReferences;
+}
+
+function splitMarkdownTableRow(row: string): string[] {
+  const trimmedRow = row.trim().replace(/^\|/, "").replace(/\|$/, "");
+  return trimmedRow.split("|").map((cell) => cell.trim());
+}
+
+function isMarkdownTableSeparator(row: string): boolean {
+  const cells = splitMarkdownTableRow(row);
+  return cells.length > 0 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
+}
+
+function parseAnswerContent(content: string): AnswerContentBlock[] {
+  const lines = content.replace(/\r\n/g, "\n").split("\n");
+  const blocks: AnswerContentBlock[] = [];
+  let paragraphLines: string[] = [];
+  let index = 0;
+
+  function flushParagraph() {
+    const text = paragraphLines.join("\n");
+    if (text.trim()) {
+      blocks.push({ type: "paragraph", text });
+    }
+    paragraphLines = [];
+  }
+
+  while (index < lines.length) {
+    const currentLine = lines[index];
+    const nextLine = lines[index + 1];
+
+    if (
+      currentLine?.trim().startsWith("|") &&
+      nextLine?.trim().startsWith("|") &&
+      isMarkdownTableSeparator(nextLine)
+    ) {
+      flushParagraph();
+
+      const headers = splitMarkdownTableRow(currentLine);
+      const rows: string[][] = [];
+      index += 2;
+
+      while (index < lines.length && lines[index].trim().startsWith("|")) {
+        const row = splitMarkdownTableRow(lines[index]);
+        if (row.length === headers.length) {
+          rows.push(row);
+        }
+        index += 1;
+      }
+
+      if (headers.length > 0 && rows.length > 0) {
+        blocks.push({ type: "table", headers, rows });
+      }
+      continue;
+    }
+
+    paragraphLines.push(currentLine);
+    index += 1;
+  }
+
+  flushParagraph();
+  return blocks;
+}
+
+function MessageContent({ content }: { content: string }) {
+  const blocks = parseAnswerContent(content);
+
+  return (
+    <>
+      {blocks.map((block, blockIndex) => {
+        if (block.type === "paragraph") {
+          return (
+            <p className="message-paragraph" key={`paragraph-${blockIndex}`}>
+              {block.text}
+            </p>
+          );
+        }
+
+        return (
+          <div className="answer-table-scroll" key={`table-${blockIndex}`}>
+            <table className="answer-table">
+              <thead>
+                <tr>
+                  {block.headers.map((header, headerIndex) => (
+                    <th key={`${header}-${headerIndex}`} scope="col">
+                      {header}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {block.rows.map((row, rowIndex) => (
+                  <tr key={`row-${rowIndex}`}>
+                    {row.map((cell, cellIndex) => (
+                      <td key={`${rowIndex}-${cellIndex}`}>{cell}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      })}
+    </>
+  );
 }
 
 function sanitizeStoredMessage(value: unknown): StoredMessage | null {
@@ -612,7 +727,7 @@ export function ChatShell() {
                   className="message-image-thumbnail"
                 />
               ) : null}
-              <p>{message.content}</p>
+              <MessageContent content={message.content} />
               {message.role === "assistant" && message.references && message.references.length > 0 ? (
                 <section className="reference-section" aria-label="References for this answer">
                   <h2>References</h2>

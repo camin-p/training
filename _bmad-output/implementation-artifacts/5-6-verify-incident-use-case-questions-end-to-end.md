@@ -116,7 +116,7 @@ Expected output: `INSUFFICIENT_GROUNDING: The provided incident files do not con
 **Q6 — Multi-ticket / deduplicated References (bonus, covers last AC):**
 > "List all incidents that have breached their SLA and state who owns each one."
 
-Expected output: INC-0005 (breached, Teerasak Wongkham) and INC-0008 (breached, owner from file) as separate self-contained blocks, with two deduplicated References — one per ticket file.
+Expected output: INC-0005 (breached, Teerasak Wongkham) and INC-0008 (breached, owner from file) as separate self-contained table rows, with two deduplicated References — one per ticket file.
 
 ### SLA Terminology Constraint
 

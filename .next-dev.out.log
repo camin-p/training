@@ -3,34 +3,8 @@
 > next dev
 
 ▲ Next.js 16.2.9 (Turbopack)
-- Local:         http://localhost:3000
-- Network:       http://192.168.20.128:3000
+- Local:         http://localhost:3001
+- Network:       http://192.168.20.128:3001
 - Environments: .env.local
-✓ Ready in 714ms
-Creating turbopack project { dir: 'C:\\Users\\camin\\workspace\\ford-training', testMode: true }
-
- GET / 200 in 490ms (next.js: 187ms, application-code: 303ms)
- GET / 200 in 150ms (next.js: 12ms, application-code: 138ms)
- GET / 200 in 48ms (next.js: 6ms, application-code: 42ms)
-gemini_config_resolved { apiKeyPresent: true, model: 'gemini-2.5-flash' }
-chat_route_info {
-  event: 'retrieval_complete',
-  metadata: { retrievedCount: 10, totalChunks: 32 }
-}
-chat_route_info {
-  event: 'prompt_load_complete',
-  metadata: { layerCount: 4, reloaded: true }
-}
-chat_route_info { event: 'answer_generated', metadata: { retrievedCount: 10 } }
- POST /api/agent/chat 200 in 23.9s (next.js: 111ms, application-code: 23.8s)
-gemini_config_resolved { apiKeyPresent: true, model: 'gemini-2.5-flash' }
-chat_route_info {
-  event: 'retrieval_complete',
-  metadata: { retrievedCount: 10, totalChunks: 32 }
-}
-chat_route_info {
-  event: 'prompt_load_complete',
-  metadata: { layerCount: 4, reloaded: true }
-}
-chat_route_info { event: 'answer_generated', metadata: { retrievedCount: 10 } }
- POST /api/agent/chat 200 in 3.2s (next.js: 4ms, application-code: 3.2s)
+✓ Ready in 560ms
+[?25h

@@ -17,11 +17,11 @@ All 8 incident tickets live in `knowledge-folders/default/incidents/`. The four 
 **Scenario:** Resolved ticket, SLA met.
 
 **Expected response shape:**
-- Ticket ID: INC-0001
-- Status: Resolved
-- SLA state: **met**
-- Owner: Nattapong Srisuk / Platform Engineering
-- Reference includes `INC-0001-database-connection-pool-exhaustion.md`
+- Markdown table with one row for INC-0001.
+- Columns include Ticket ID, Status, SLA State, Owner/Team, Customer or Service Impact, Next Actions, and References when retrieved.
+- SLA State cell includes **met**.
+- Owner/Team cell includes Nattapong Srisuk / Platform Engineering.
+- References cell includes `INC-0001-database-connection-pool-exhaustion.md`.
 
 **Actual output (2026-07-01):**
 ```
@@ -47,12 +47,12 @@ References (4): INC-0003, INC-0004, INC-0001, INC-0002
 **Scenario:** Pending ticket, SLA nearing breach.
 
 **Expected response shape:**
-- Ticket ID: INC-0006
-- Status: Pending
-- SLA state: **at risk** (nearing breach)
-- Owner: Siriporn Kanjanapitak
-- Next actions: deploying `csv-export-lib` upgrade
-- Reference includes `INC-0006-data-export-failure.md`
+- Markdown table with one row for INC-0006.
+- Columns include Ticket ID, Status, SLA State, Owner/Team, Customer or Service Impact, Next Actions, and References when retrieved.
+- SLA State cell includes **at risk** (normalised from nearing breach).
+- Owner/Team cell includes Siriporn Kanjanapitak.
+- Next Actions cell includes deploying `csv-export-lib` upgrade.
+- References cell includes `INC-0006-data-export-failure.md`.
 
 **Actual output (2026-07-01):**
 ```
@@ -79,11 +79,12 @@ References (4): INC-0001, INC-0006, INC-0003, INC-0002
 **Scenario:** Open ticket, SLA breached.
 
 **Expected response shape:**
-- Ticket ID: INC-0005
-- Status: Open
-- SLA state: **breached**
-- Owner: Teerasak Wongkham / Payments and Commerce Engineering
-- Reference includes `INC-0005-payment-gateway-outage.md`
+- Markdown table with one row for INC-0005.
+- Columns include Ticket ID, Status, SLA State, Owner/Team, Customer or Service Impact, Next Actions, and References when retrieved.
+- Status cell includes Open.
+- SLA State cell includes **breached**.
+- Owner/Team cell includes Teerasak Wongkham / Payments and Commerce Engineering.
+- References cell includes `INC-0005-payment-gateway-outage.md`.
 
 **Actual output (2026-07-01):**
 ```
@@ -104,12 +105,12 @@ References (3): INC-0005, INC-0002, INC-0001
 **Scenario:** Open ticket, SLA explicitly at risk.
 
 **Expected response shape:**
-- Ticket ID: INC-0007
-- Status: Open
-- SLA state: **at risk**
-- SLA deadline: 16:15 ICT
-- Owner: Prasert Namwong / Workshop Operations Engineering
-- Reference includes `INC-0007-dashboard-load-failure.md`
+- Markdown table with one row for INC-0007.
+- Columns include Ticket ID, Status, SLA State, Owner/Team, Customer or Service Impact, Next Actions, and References when retrieved.
+- Status cell includes Open.
+- SLA State cell includes **at risk** and SLA deadline 16:15 ICT.
+- Owner/Team cell includes Prasert Namwong / Workshop Operations Engineering.
+- References cell includes `INC-0007-dashboard-load-failure.md`.
 
 **Actual output (2026-07-01):**
 ```
@@ -157,7 +158,7 @@ References (4): INC-0001, INC-0005, INC-0006, INC-0002 (retrieved for context bu
 **Scenario:** Answer draws from multiple files; references must be deduplicated.
 
 **Expected response shape:**
-- Two separate ticket blocks — INC-0005 and INC-0008 — not blended.
+- Markdown table with two separate rows — INC-0005 and INC-0008 — not blended.
 - Both carry label `breached`.
 - Two deduplicated references, one per file.
 
@@ -173,7 +174,7 @@ Owner: Not explicitly stated in the provided documents.
 ```
 References (3): INC-0005, INC-0003, INC-0008
 
-**Pass:** ✅ Both breached tickets listed as separate blocks. `Breached` label present for both. INC-0005 and INC-0008 both in references (deduplicated). INC-0003 is noise from retrieval but does not affect answer correctness.
+**Pass:** ✅ Both breached tickets listed as separate rows. `Breached` label present for both. INC-0005 and INC-0008 both in references (deduplicated). INC-0003 is noise from retrieval but does not affect answer correctness.
 
 **Retrieval limitations noted:**
 - INC-0008 owner not surfaced — relevant owner chunk not retrieved; correctly reported as "Not explicitly stated" rather than fabricated.
