@@ -8,6 +8,8 @@ import { resolveGeminiConfig } from "@/src/adapters/gemini/gemini-config";
 import { createJsonIndexReader } from "@/src/adapters/index/json-index-reader";
 import { createPromptFileAdapter } from "@/src/adapters/prompts/prompt-file-adapter";
 
+export const runtime = "nodejs";
+
 function sanitizeLogMetadata(metadata: Record<string, string | number | boolean | null>) {
   const safeMetadata = { ...metadata };
   delete safeMetadata.question;

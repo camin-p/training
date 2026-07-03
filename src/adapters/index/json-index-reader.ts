@@ -4,7 +4,7 @@ import type { KnowledgeIndexReader } from "@/src/domain/ports";
 import type { KnowledgeIndex } from "@/src/domain/types";
 
 export function createJsonIndexReader(
-  indexPath = path.resolve(process.cwd(), ".cache", "knowledge-index", "index.json")
+  indexPath = path.resolve(/*turbopackIgnore: true*/ process.cwd(), ".cache", "knowledge-index", "index.json")
 ): KnowledgeIndexReader {
   return {
     read: async () => {

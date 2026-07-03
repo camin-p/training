@@ -6,7 +6,7 @@ const LAYER_ORDER = ["guard-rail", "validation", "workflow-instruction", "output
 const ALLOWED_EXTENSIONS = new Set([".md", ".txt"]);
 
 export function createPromptFileAdapter(
-  promptsDir = path.resolve(process.cwd(), "prompts")
+  promptsDir = path.resolve(/*turbopackIgnore: true*/ process.cwd(), "prompts")
 ): PromptLoader {
   return {
     async load(): Promise<PromptLoadResult> {
