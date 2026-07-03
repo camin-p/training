@@ -6,7 +6,8 @@ import type {
   KnowledgeIndexReader,
   OperationalLogger,
   PromptLoadResult,
-  PromptLoader
+  PromptLoader,
+  Tracer
 } from "@/src/domain/ports";
 import type { KnowledgeIndex, SourceChunk } from "@/src/domain/types";
 import path from "path";
@@ -66,6 +67,17 @@ function loggerFor(logs: unknown[]): OperationalLogger {
     info: (event, metadata) => {
       logs.push({ event, metadata });
     }
+  };
+}
+
+function recordingTracer(records: unknown[]): Tracer {
+  return {
+    active: async (name, type, attributes, fn) => {
+      const updates: unknown[] = [];
+      records.push({ name, type, attributes, updates });
+      return fn({ update: (update) => updates.push(update) });
+    },
+    flush: async () => undefined
   };
 }
 
@@ -611,6 +623,30 @@ describe("chat-service", () => {
       });
 
       expect(result).toEqual({ ok: false, code: "gemini_call", message: "image analysis failed" });
+    });
+
+    it("traces the RAG pipeline with counts instead of full prompt or source text", async () => {
+      const records: unknown[] = [];
+      const sensitivePrompt = "system prompt with confidential instructions";
+      const sensitiveSource = "SLA incident source excerpt with private operational detail";
+
+      await generateAnswer("SLA incident", {
+        reader: readerFor([makeChunk("a", sensitiveSource)]),
+        loader: loaderFor(sensitivePrompt),
+        gemini: adapterFor("The SLA is 4 hours for P1."),
+        tracer: recordingTracer(records),
+        modelName: "gemini-2.5-flash",
+        topK: 10
+      });
+
+      const serialized = JSON.stringify(records);
+      expect(serialized).toContain("retrieve-relevant-chunks");
+      expect(serialized).toContain("load-system-prompt");
+      expect(serialized).toContain("generate-grounded-answer");
+      expect(serialized).toContain("validate-answer");
+      expect(serialized).toContain("retrievedCount");
+      expect(serialized).not.toContain(sensitivePrompt);
+      expect(serialized).not.toContain(sensitiveSource);
     });
 
     it("calls gemini.generate with undefined imageParts when none provided", async () => {

@@ -20,6 +20,8 @@ Set these in Vercel Project Settings > Environment Variables:
 - `LANGFUSE_BASE_URL` - optional; defaults to Langfuse Cloud when unset by the SDK.
 - `LANGFUSE_PROMPT_NAME` - optional; defaults to `ford-training-system-prompt`.
 - `LANGFUSE_PROMPT_LABEL` - optional; defaults to `production`.
+- `LANGFUSE_TRACING_ENABLED` - optional; defaults to enabled when Langfuse keys are set. Use `false` to disable tracing.
+- `LANGFUSE_EXPORT_MODE` - optional; defaults to `immediate`, which is safer for serverless functions.
 
 Do not commit `.env.local` or real API keys.
 
@@ -34,6 +36,18 @@ npm run prompts:push
 ```
 
 This creates a new version of `LANGFUSE_PROMPT_NAME` and applies `LANGFUSE_PROMPT_LABEL`.
+
+## Langfuse tracing
+
+The chat route creates a Langfuse trace per valid chat request when Langfuse keys are configured. It records sanitized metadata for:
+
+- request shape: question length, recent message count, image presence
+- retrieval: topK and retrieved chunk count
+- prompt loading: reload state and Langfuse/local fallback events
+- Gemini generations: model, prompt kind, character counts, and error code
+- validation and repair: pass/fail counts
+
+The trace intentionally avoids storing full prompts, full source excerpts, API keys, or user questions. Vercel requests schedule a Langfuse flush with Next.js `after()` so spans are sent after the response completes.
 
 ## Runtime assets
 

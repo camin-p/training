@@ -1,4 +1,4 @@
-import type { GeminiAdapter, GeminiGenerateResult, GeminiImagePart, KnowledgeIndexReader, OperationalLogger, PromptLoader } from "@/src/domain/ports";
+import type { GeminiAdapter, GeminiGenerateResult, GeminiImagePart, KnowledgeIndexReader, OperationalLogger, PromptLoader, Tracer } from "@/src/domain/ports";
 import type { ChatErrorCode, SourceChunk } from "@/src/domain/types";
 import { retrieveRelevantChunks } from "./retrieval-service";
 import { loadPromptLayers } from "./prompt-service";
@@ -27,6 +27,8 @@ export type GenerateAnswerOptions = {
   previousComposed?: string;
   topK?: number;
   imageParts?: GeminiImagePart[];
+  modelName?: string;
+  tracer?: Tracer;
 };
 
 export type GenerateAnswerResult =
@@ -63,10 +65,31 @@ function assembleContextWindow(question: string, chunks: SourceChunk[], composed
 
 async function analyzeImagePatternForRetrieval(
   gemini: GeminiAdapter,
+  tracer: Tracer,
+  modelName: string | undefined,
   imageParts?: GeminiImagePart[]
 ): Promise<GeminiGenerateResult | undefined> {
   if (!imageParts || imageParts.length === 0) return undefined;
-  const result = await gemini.generate(IMAGE_PATTERN_RETRIEVAL_PROMPT, imageParts);
+  const result = await tracer.active(
+    "image-pattern-analysis",
+    "generation",
+    {
+      input: { hasImage: true, imageCount: imageParts.length },
+      model: modelName,
+      metadata: { promptKind: "image_retrieval_keywords" }
+    },
+    async (observation) => {
+      const generationResult = await gemini.generate(IMAGE_PATTERN_RETRIEVAL_PROMPT, imageParts);
+      observation.update({
+        output: generationResult.ok
+          ? { ok: true, keywordLength: generationResult.text.length }
+          : { ok: false, code: generationResult.code },
+        level: generationResult.ok ? "DEFAULT" : "ERROR",
+        statusMessage: generationResult.ok ? undefined : generationResult.message
+      });
+      return generationResult;
+    }
+  );
   if (!result.ok) return result;
 
   return {
@@ -76,7 +99,18 @@ async function analyzeImagePatternForRetrieval(
 }
 
 export async function generateAnswer(question: string, options: GenerateAnswerOptions): Promise<GenerateAnswerResult> {
-  const imagePatternResult = await analyzeImagePatternForRetrieval(options.gemini, options.imageParts);
+  const tracer = options.tracer ?? {
+    active: async <T>(_name: string, _type: string, _attributes: object, fn: (observation: { update(): void }) => Promise<T>) =>
+      fn({ update: () => undefined }),
+    flush: async () => undefined
+  };
+
+  const imagePatternResult = await analyzeImagePatternForRetrieval(
+    options.gemini,
+    tracer,
+    options.modelName,
+    options.imageParts
+  );
   if (imagePatternResult && !imagePatternResult.ok) {
     options.logger?.warn("image_pattern_analysis_failed", { code: imagePatternResult.code });
     return imagePatternResult;
@@ -85,11 +119,32 @@ export async function generateAnswer(question: string, options: GenerateAnswerOp
   const imagePatternAnalysis = imagePatternResult?.text;
   const retrievalQuestion = buildRetrievalQuestion(question, imagePatternAnalysis);
 
-  const retrieveResult = await retrieveRelevantChunks(retrievalQuestion, {
-    reader: options.reader,
-    logger: options.logger,
-    topK: options.topK
-  });
+  const retrieveResult = await tracer.active(
+    "retrieve-relevant-chunks",
+    "retriever",
+    {
+      input: {
+        questionLength: question.length,
+        hasImagePatternAnalysis: Boolean(imagePatternAnalysis)
+      },
+      metadata: { topK: options.topK ?? null }
+    },
+    async (observation) => {
+      const result = await retrieveRelevantChunks(retrievalQuestion, {
+        reader: options.reader,
+        logger: options.logger,
+        topK: options.topK
+      });
+      observation.update({
+        output: result.ok
+          ? { ok: true, retrievedCount: result.chunks.length }
+          : { ok: false, code: result.code },
+        level: result.ok ? "DEFAULT" : "ERROR",
+        statusMessage: result.ok ? undefined : result.message
+      });
+      return result;
+    }
+  );
   if (!retrieveResult.ok) {
     return retrieveResult;
   }
@@ -99,11 +154,26 @@ export async function generateAnswer(question: string, options: GenerateAnswerOp
     return { ok: true, unsupported: { reason: "no_relevant_source", message: NO_RELEVANT_SOURCE_MESSAGE }, chunks: [] };
   }
 
-  const promptResult = await loadPromptLayers({
-    loader: options.loader,
-    logger: options.logger,
-    previousComposed: options.previousComposed
-  });
+  const promptResult = await tracer.active(
+    "load-system-prompt",
+    "span",
+    { input: { hasPreviousPrompt: Boolean(options.previousComposed) } },
+    async (observation) => {
+      const result = await loadPromptLayers({
+        loader: options.loader,
+        logger: options.logger,
+        previousComposed: options.previousComposed
+      });
+      observation.update({
+        output: result.ok
+          ? { ok: true, promptReloaded: result.reloaded }
+          : { ok: false, code: result.code },
+        level: result.ok ? "DEFAULT" : "ERROR",
+        statusMessage: result.ok ? undefined : result.message
+      });
+      return result;
+    }
+  );
   if (!promptResult.ok) {
     return promptResult;
   }
@@ -115,7 +185,30 @@ export async function generateAnswer(question: string, options: GenerateAnswerOp
     imagePatternAnalysis
   );
 
-  const geminiResult = await options.gemini.generate(contextWindow, options.imageParts);
+  const geminiResult = await tracer.active(
+    "generate-grounded-answer",
+    "generation",
+    {
+      input: {
+        retrievedCount: retrieveResult.chunks.length,
+        contextCharacters: contextWindow.length,
+        hasImage: Boolean(options.imageParts?.length)
+      },
+      model: options.modelName,
+      metadata: { promptKind: "grounded_answer" }
+    },
+    async (observation) => {
+      const result = await options.gemini.generate(contextWindow, options.imageParts);
+      observation.update({
+        output: result.ok
+          ? { ok: true, answerCharacters: result.text.length }
+          : { ok: false, code: result.code },
+        level: result.ok ? "DEFAULT" : "ERROR",
+        statusMessage: result.ok ? undefined : result.message
+      });
+      return result;
+    }
+  );
   if (!geminiResult.ok) {
     options.logger?.warn("answer_generation_failed", {
       code: geminiResult.code,
@@ -134,11 +227,46 @@ export async function generateAnswer(question: string, options: GenerateAnswerOp
     return { ok: true, unsupported: { reason: "insufficient_grounding", message }, chunks: retrieveResult.chunks };
   }
 
-  const validationResult = validateDraft(geminiResult.text);
+  const validationResult = await tracer.active(
+    "validate-answer",
+    "guardrail",
+    { input: { answerCharacters: geminiResult.text.length } },
+    async (observation) => {
+      const result = validateDraft(geminiResult.text);
+      observation.update({
+        output: { ok: result.ok, failureCount: result.ok ? 0 : result.failures.length },
+        level: result.ok ? "DEFAULT" : "WARNING"
+      });
+      return result;
+    }
+  );
   if (!validationResult.ok) {
     const retrievedCount = retrieveResult.chunks.length;
     const repairPrompt = buildRepairPrompt(contextWindow, validationResult.failures);
-    const repairResult = await options.gemini.generate(repairPrompt, options.imageParts);
+    const repairResult = await tracer.active(
+      "repair-answer",
+      "generation",
+      {
+        input: {
+          validationFailureCount: validationResult.failures.length,
+          retrievedCount,
+          repairPromptCharacters: repairPrompt.length
+        },
+        model: options.modelName,
+        metadata: { promptKind: "answer_repair" }
+      },
+      async (observation) => {
+        const result = await options.gemini.generate(repairPrompt, options.imageParts);
+        observation.update({
+          output: result.ok
+            ? { ok: true, answerCharacters: result.text.length }
+            : { ok: false, code: result.code },
+          level: result.ok ? "DEFAULT" : "ERROR",
+          statusMessage: result.ok ? undefined : result.message
+        });
+        return result;
+      }
+    );
 
     if (!repairResult.ok) {
       options.logger?.warn("validation_failed", { reason: "repair_gemini_error", retrievedCount });
@@ -150,7 +278,19 @@ export async function generateAnswer(question: string, options: GenerateAnswerOp
       return { ok: false, code: "validation_failed", message: "Answer failed validation and the repair returned an unsupported response." };
     }
 
-    const repairValidation = validateDraft(repairResult.text);
+    const repairValidation = await tracer.active(
+      "validate-repaired-answer",
+      "guardrail",
+      { input: { answerCharacters: repairResult.text.length } },
+      async (observation) => {
+        const result = validateDraft(repairResult.text);
+        observation.update({
+          output: { ok: result.ok, failureCount: result.ok ? 0 : result.failures.length },
+          level: result.ok ? "DEFAULT" : "ERROR"
+        });
+        return result;
+      }
+    );
     if (!repairValidation.ok) {
       options.logger?.warn("validation_failed", { reason: "repair_still_invalid", retrievedCount });
       return { ok: false, code: "validation_failed", message: "Answer failed validation after the repair attempt." };

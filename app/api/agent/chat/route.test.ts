@@ -6,7 +6,8 @@ const mocks = vi.hoisted(() => ({
   resolveGeminiConfig: vi.fn(),
   createGeminiAdapter: vi.fn(),
   createJsonIndexReader: vi.fn(),
-  createPromptFileAdapter: vi.fn()
+  createConfiguredPromptLoader: vi.fn(),
+  createLangfuseTracer: vi.fn()
 }));
 
 vi.mock("@/src/application/chat-service", () => ({
@@ -25,8 +26,12 @@ vi.mock("@/src/adapters/index/json-index-reader", () => ({
   createJsonIndexReader: mocks.createJsonIndexReader
 }));
 
-vi.mock("@/src/adapters/prompts/prompt-file-adapter", () => ({
-  createPromptFileAdapter: mocks.createPromptFileAdapter
+vi.mock("@/src/adapters/prompts/configured-prompt-loader", () => ({
+  createConfiguredPromptLoader: mocks.createConfiguredPromptLoader
+}));
+
+vi.mock("@/src/adapters/langfuse/tracer", () => ({
+  createLangfuseTracer: mocks.createLangfuseTracer
 }));
 
 import { POST } from "./route";
@@ -60,7 +65,12 @@ describe("POST /api/agent/chat", () => {
     });
     mocks.createGeminiAdapter.mockReturnValue({ generate: vi.fn() });
     mocks.createJsonIndexReader.mockReturnValue({ read: vi.fn() });
-    mocks.createPromptFileAdapter.mockReturnValue({ load: vi.fn() });
+    mocks.createConfiguredPromptLoader.mockResolvedValue({ load: vi.fn() });
+    mocks.createLangfuseTracer.mockResolvedValue({
+      active: async (_name: string, _type: string, _attributes: object, fn: (observation: { update: () => void }) => Promise<unknown>) =>
+        fn({ update: () => undefined }),
+      flush: vi.fn()
+    });
     mocks.generateAnswer.mockResolvedValue({
       ok: true,
       answer: "The SLA is 4 hours.",

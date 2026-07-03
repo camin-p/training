@@ -14,6 +14,9 @@
   "dependencies": {
     "@google/genai": "^2.10.0",
     "@langfuse/client": "^5.9.1",
+    "@langfuse/otel": "^5.9.1",
+    "@langfuse/tracing": "^5.9.1",
+    "@opentelemetry/sdk-node": "^0.220.0",
     "@tailwindcss/postcss": "4.3.2",
     "exceljs": "^4.4.0",
     "mammoth": "^1.12.0",

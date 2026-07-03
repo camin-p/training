@@ -1,12 +1,13 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type { AgentResponse, ChatRequest } from "@/src/domain/types";
-import type { GeminiImagePart, OperationalLogger, PromptLoader } from "@/src/domain/ports";
+import type { GeminiImagePart, OperationalLogger, PromptLoader, Tracer } from "@/src/domain/ports";
 import { generateAnswer } from "@/src/application/chat-service";
 import { toAgentResponse } from "@/src/application/chat-envelope";
 import { createGeminiAdapter } from "@/src/adapters/gemini/gemini-adapter";
 import { resolveGeminiConfig } from "@/src/adapters/gemini/gemini-config";
 import { createJsonIndexReader } from "@/src/adapters/index/json-index-reader";
 import { createConfiguredPromptLoader } from "@/src/adapters/prompts/configured-prompt-loader";
+import { createLangfuseTracer } from "@/src/adapters/langfuse/tracer";
 
 export const runtime = "nodejs";
 
@@ -29,10 +30,26 @@ const routeLogger: OperationalLogger = {
 };
 
 let promptLoaderPromise: Promise<PromptLoader> | undefined;
+let tracerPromise: Promise<Tracer> | undefined;
 
 function getPromptLoader(): Promise<PromptLoader> {
   promptLoaderPromise ??= createConfiguredPromptLoader({ logger: routeLogger });
   return promptLoaderPromise;
+}
+
+function getTracer(): Promise<Tracer> {
+  tracerPromise ??= createLangfuseTracer();
+  return tracerPromise;
+}
+
+function scheduleTracerFlush(tracer: Tracer): void {
+  try {
+    after(async () => {
+      await tracer.flush();
+    });
+  } catch {
+    void tracer.flush();
+  }
 }
 
 function errorResponse(message: string, status = 400) {
@@ -135,8 +152,33 @@ export async function POST(request: Request) {
     recentMessages = (body as ChatRequest).recentMessages;
   }
 
+  const tracer = await getTracer();
+  const traceInput = {
+    questionLength: question.length,
+    recentMessageCount: recentMessages?.length ?? 0,
+    hasImage: Boolean(imageParts?.length)
+  };
+
   const configResult = resolveGeminiConfig();
   if (!configResult.ok) {
+    await tracer.active(
+      "chat-request",
+      "chain",
+      {
+        input: traceInput,
+        metadata: { route: "/api/agent/chat" }
+      },
+      async (observation) => {
+        observation.update({
+          output: { ok: false, code: configResult.code },
+          level: "ERROR",
+          statusMessage: configResult.message
+        });
+        return undefined;
+      }
+    );
+    scheduleTracerFlush(tracer);
+
     return NextResponse.json(
       toAgentResponse({
         ok: false,
@@ -147,14 +189,45 @@ export async function POST(request: Request) {
     );
   }
 
-  const result = await generateAnswer(question, {
-    reader: createJsonIndexReader(),
-    loader: await getPromptLoader(),
-    gemini: createGeminiAdapter(configResult.config),
-    logger: routeLogger,
-    topK: 10,
-    imageParts
-  });
+  const result = await tracer.active(
+    "chat-request",
+    "chain",
+    {
+      input: traceInput,
+      metadata: {
+        route: "/api/agent/chat",
+        model: configResult.config.model
+      }
+    },
+    async (observation) => {
+      const answerResult = await generateAnswer(question, {
+        reader: createJsonIndexReader(),
+        loader: await getPromptLoader(),
+        gemini: createGeminiAdapter(configResult.config),
+        logger: routeLogger,
+        topK: 10,
+        imageParts,
+        modelName: configResult.config.model,
+        tracer
+      });
+
+      observation.update({
+        output: answerResult.ok
+          ? {
+              ok: true,
+              retrievedCount: answerResult.chunks.length,
+              unsupported: "unsupported" in answerResult
+            }
+          : { ok: false, code: answerResult.code },
+        level: answerResult.ok ? "DEFAULT" : "ERROR",
+        statusMessage: answerResult.ok ? undefined : answerResult.message
+      });
+
+      return answerResult;
+    }
+  );
+
+  scheduleTracerFlush(tracer);
 
   const response = toAgentResponse(result);
   const status = result.ok ? 200 : 500;

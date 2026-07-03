@@ -50,3 +50,28 @@ export type PromptLoadResult = {
 export type PromptLoader = {
   load(): Promise<PromptLoadResult>;
 };
+
+export type TraceObservationType = "span" | "generation" | "retriever" | "guardrail" | "chain";
+
+export type TraceAttributes = {
+  input?: unknown;
+  output?: unknown;
+  metadata?: Record<string, string | number | boolean | null>;
+  model?: string;
+  level?: "DEBUG" | "DEFAULT" | "WARNING" | "ERROR";
+  statusMessage?: string;
+};
+
+export type TraceObservation = {
+  update(attributes: TraceAttributes): void;
+};
+
+export type Tracer = {
+  active<T>(
+    name: string,
+    type: TraceObservationType,
+    attributes: TraceAttributes,
+    fn: (observation: TraceObservation) => Promise<T>
+  ): Promise<T>;
+  flush(): Promise<void>;
+};
